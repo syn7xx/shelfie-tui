@@ -59,8 +59,17 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
             .collect();
         f.render_widget(List::new(items), chunks[1]);
 
+        let hint_text = if let Some(ref err) = state.add_error {
+            format!("⚠ {}", err)
+        } else {
+            "Enter: выбрать  Esc: отмена  ↑↓: навигация".to_string()
+        };
         f.render_widget(
-            Paragraph::new("Enter: выбрать  Esc: отмена  ↑↓: навигация").style(theme.muted_style()),
+            Paragraph::new(hint_text).style(if state.add_error.is_some() {
+                theme.error_style()
+            } else {
+                theme.muted_style()
+            }),
             chunks[2],
         );
         return;
@@ -133,10 +142,19 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
         f.render_widget(List::new(items), chunks[1]);
     }
 
-    let hint = if state.add_results.is_empty() {
-        "Enter: искать  Esc: отмена"
+    let hint = if let Some(ref err) = state.add_error {
+        format!("⚠ {}", err)
+    } else if state.add_results.is_empty() {
+        "Enter: искать  Esc: отмена".to_string()
     } else {
-        "Enter: выбрать  Esc: отмена  ↑↓: навигация"
+        "Enter: выбрать  Esc: отмена  ↑↓: навигация".to_string()
     };
-    f.render_widget(Paragraph::new(hint).style(theme.muted_style()), chunks[2]);
+    f.render_widget(
+        Paragraph::new(hint).style(if state.add_error.is_some() {
+            theme.error_style()
+        } else {
+            theme.muted_style()
+        }),
+        chunks[2],
+    );
 }

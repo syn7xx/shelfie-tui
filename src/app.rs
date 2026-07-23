@@ -241,9 +241,10 @@ impl AppState {
                 KeyCode::Enter => {
                     let r = self.ui.add_pending.take().unwrap();
                     let edition = ["DVD", "Blu-ray", "4K UHD"][self.ui.add_selected].to_string();
-                    self.save_from_provider(&r, &edition);
-                    self.ui.screen = ActiveScreen::Library;
-                    self.needs_load = true;
+                    if self.save_from_provider(&r, &edition) {
+                        self.ui.screen = ActiveScreen::Library;
+                        self.needs_load = true;
+                    }
                 }
                 KeyCode::Up => {
                     if self.ui.add_selected > 0 {
@@ -262,6 +263,7 @@ impl AppState {
 
         match code {
             KeyCode::Esc => {
+                self.ui.add_error = None;
                 self.ui.screen = ActiveScreen::Library;
             }
             KeyCode::Enter => {
@@ -276,9 +278,10 @@ impl AppState {
                             self.ui.add_pending = Some(r);
                             self.ui.add_selected = 0;
                         } else {
-                            self.save_from_provider(&r, "");
-                            self.ui.screen = ActiveScreen::Library;
-                            self.needs_load = true;
+                            if self.save_from_provider(&r, "") {
+                                self.ui.screen = ActiveScreen::Library;
+                                self.needs_load = true;
+                            }
                         }
                     }
                 } else if !self.ui.add_query.is_empty() {
@@ -313,6 +316,7 @@ impl AppState {
                     Self::next_char_boundary(&self.ui.add_query, self.ui.add_cursor);
             }
             KeyCode::Char(c) => {
+                self.ui.add_error = None;
                 self.ui.add_query.insert(self.ui.add_cursor, c);
                 self.ui.add_cursor += c.len_utf8();
                 self.ui.add_searched = false;
@@ -354,13 +358,27 @@ impl AppState {
             .unwrap_or_default();
     }
 
-    fn save_from_provider(&mut self, result: &AddResult, edition: &str) {
+    fn save_from_provider(&mut self, result: &AddResult, edition: &str) -> bool {
         let item_type = ITEM_TYPES[self.ui.active_tab];
         match item_type {
             "movie" => {
                 let data = self
                     .rt
                     .block_on(async { provider::film_ru::get_details(&result.url).await });
+
+                let (title, year) = match &data {
+                    Ok(data) => (data.title.clone(), data.year),
+                    Err(_) => (result.title.clone(), result.year),
+                };
+
+                let dup = self.rt.block_on(async {
+                    db::queries::find_duplicate_movie(&self.db, &title, year).await
+                });
+                if let Ok(Some(_)) = dup {
+                    self.ui.add_error = Some(format!("«{}» уже есть в библиотеке", title));
+                    return false;
+                }
+
                 match data {
                     Ok(data) => {
                         let _ = self.rt.block_on(async {
@@ -403,6 +421,7 @@ impl AppState {
                         });
                     }
                 }
+                true
             }
             "cd" => {
                 let id = result
@@ -415,6 +434,14 @@ impl AppState {
                         .rt
                         .block_on(async { provider::deezer::get_album_details(id).await });
                     if let Ok(data) = data {
+                        let dup = self.rt.block_on(async {
+                            db::queries::find_duplicate_cd(&self.db, &data.title, data.year).await
+                        });
+                        if let Ok(Some(_)) = dup {
+                            self.ui.add_error =
+                                Some(format!("«{}» уже есть в библиотеке", data.title));
+                            return false;
+                        }
                         let _ = self.rt.block_on(async {
                             db::queries::create_cd(
                                 &self.db,
@@ -441,8 +468,9 @@ impl AppState {
                         });
                     }
                 }
+                true
             }
-            _ => {}
+            _ => true,
         }
     }
 

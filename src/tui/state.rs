@@ -14,6 +14,7 @@ pub struct UiState {
     pub add_searching: bool,
     pub add_searched: bool,
     pub add_pending: Option<AddResult>,
+    pub add_error: Option<String>,
     // Detail view
     pub detail_id: String,
     pub detail_rating_input: bool,
@@ -73,6 +74,7 @@ impl Default for UiState {
             add_searching: false,
             add_searched: false,
             add_pending: None,
+            add_error: None,
             detail_id: String::new(),
             detail_rating_input: false,
             detail_rating_val: String::new(),

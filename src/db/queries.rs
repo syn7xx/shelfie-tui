@@ -107,6 +107,34 @@ pub async fn get_cd_details(
 
 // ---- Create ----
 
+pub async fn find_duplicate_movie(
+    pool: &SqlitePool,
+    title: &str,
+    year: Option<i32>,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar::<_, String>(
+        "SELECT id FROM library_items WHERE item_type = 'movie' AND title = ?1 AND (?2 IS NULL OR year = ?2) LIMIT 1"
+    )
+        .bind(title)
+        .bind(year)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn find_duplicate_cd(
+    pool: &SqlitePool,
+    title: &str,
+    year: Option<i32>,
+) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar::<_, String>(
+        "SELECT id FROM library_items WHERE item_type = 'cd' AND title = ?1 AND (?2 IS NULL OR year = ?2) LIMIT 1"
+    )
+        .bind(title)
+        .bind(year)
+        .fetch_optional(pool)
+        .await
+}
+
 pub async fn create_movie(
     pool: &SqlitePool,
     title: &str,
