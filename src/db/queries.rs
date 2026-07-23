@@ -9,13 +9,16 @@ pub async fn list_items(
     item_type: Option<&str>,
     status: Option<&str>,
     search: Option<&str>,
-) -> Result<Vec<(LibraryItem, Option<UserItem>)>, sqlx::Error> {
+) -> Result<Vec<(LibraryItem, Option<UserItem>, Option<String>)>, sqlx::Error> {
     let query = "
         SELECT li.*, ui.item_id as ui_item_id, ui.status as ui_status,
                ui.rating as ui_rating, ui.comment as ui_comment,
-               ui.started_at as ui_started_at, ui.finished_at as ui_finished_at
+               ui.started_at as ui_started_at, ui.finished_at as ui_finished_at,
+               COALESCE(md.edition_type, cd.cd_format) as item_edition
         FROM library_items li
         LEFT JOIN user_item ui ON li.id = ui.item_id
+        LEFT JOIN movie_details md ON li.id = md.item_id
+        LEFT JOIN cd_details cd ON li.id = cd.item_id
         WHERE (?1 IS NULL OR li.item_type = ?1)
           AND (?2 IS NULL OR ui.status = ?2 OR (ui.status IS NULL AND ?2 = 'planned'))
           AND (?3 IS NULL OR li.title LIKE '%' || ?3 || '%')
@@ -29,7 +32,7 @@ pub async fn list_items(
         .fetch_all(pool)
         .await?;
 
-    let items: Vec<(LibraryItem, Option<UserItem>)> = rows
+    let items: Vec<(LibraryItem, Option<UserItem>, Option<String>)> = rows
         .into_iter()
         .map(|row| {
             use sqlx::Row;
@@ -54,7 +57,8 @@ pub async fn list_items(
                 }),
                 _ => None,
             };
-            (item, user)
+            let edition: Option<String> = row.try_get("item_edition").ok();
+            (item, user, edition)
         })
         .collect();
 
@@ -90,6 +94,7 @@ pub async fn get_movie_details(
         .await
 }
 
+#[allow(dead_code)]
 pub async fn get_cd_details(
     pool: &SqlitePool,
     item_id: &str,
@@ -124,13 +129,14 @@ pub async fn create_movie(
         .await?;
 
     sqlx::query(
-        "INSERT INTO movie_details (item_id, runtime_min, countries, genres, edition_type) VALUES (?1, ?2, ?3, ?4, ?5)"
+        "INSERT INTO movie_details (item_id, runtime_min, countries, genres, edition_type, director) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
     )
         .bind(&id)
         .bind(details.runtime_min)
         .bind(&details.countries)
         .bind(&details.genres)
         .bind(&details.edition_type)
+        .bind(&details.director)
         .execute(pool)
         .await?;
 
@@ -191,6 +197,7 @@ pub async fn create_cd(
 
 // ---- Update ----
 
+#[allow(dead_code)]
 pub async fn update_item(
     pool: &SqlitePool,
     id: &str,

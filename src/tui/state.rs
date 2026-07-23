@@ -1,32 +1,59 @@
 pub struct UiState {
-    /// 0=Movies, 1=Books, 2=Games, 3=Music
     pub active_tab: usize,
-    /// "all", "planned", "in_progress", "done", "dropped"
     pub status_filter: String,
-    /// Currently selected row index
     pub selected: usize,
-    /// Scroll offset for the list
     pub scroll: usize,
-    /// Search query (active when / is pressed)
     pub search_query: String,
-    /// Whether search input is active
     pub search_active: bool,
-    /// Current screen
     pub screen: ActiveScreen,
+    // Add via provider search
+    pub add_query: String,
+    pub add_cursor: usize,
+    pub add_results: Vec<AddResult>,
+    pub add_selected: usize,
+    pub add_searching: bool,
+    pub add_searched: bool,
+    pub add_pending: Option<AddResult>,
+    // Detail view
+    pub detail_id: String,
+    pub detail_rating_input: bool,
+    pub detail_rating_val: String,
+    pub detail_delete_confirm: bool,
 }
 
 pub enum ActiveScreen {
     Library,
-    Detail(String),
+    AddItem,
+    Detail,
 }
 
-/// A lightweight display item
+#[derive(Debug, Clone)]
+pub struct AddResult {
+    pub title: String,
+    pub year: Option<i32>,
+    pub url: String,
+}
+
+pub struct DetailData {
+    pub title: String,
+    pub year: Option<i32>,
+    pub status: String,
+    pub rating: Option<i32>,
+    pub description: Option<String>,
+    pub runtime: Option<i32>,
+    pub countries: String,
+    pub genres: String,
+    pub director: Option<String>,
+    pub edition: Option<String>,
+}
+
 pub struct ListItem {
     pub id: String,
     pub title: String,
     pub year: Option<i32>,
     pub status: String,
     pub rating: Option<i32>,
+    pub edition: Option<String>,
 }
 
 impl Default for UiState {
@@ -39,22 +66,91 @@ impl Default for UiState {
             search_query: String::new(),
             search_active: false,
             screen: ActiveScreen::Library,
+            add_query: String::new(),
+            add_cursor: 0,
+            add_results: Vec::new(),
+            add_selected: 0,
+            add_searching: false,
+            add_searched: false,
+            add_pending: None,
+            detail_id: String::new(),
+            detail_rating_input: false,
+            detail_rating_val: String::new(),
+            detail_delete_confirm: false,
         }
     }
 }
 
-pub const TAB_NAMES: [&str; 4] = ["Movies", "Books", "Games", "Music"];
-
+pub const TAB_NAMES: [&str; 4] = ["Фильмы", "Книги", "Игры", "Музыка"];
 pub const ITEM_TYPES: [&str; 4] = ["movie", "book", "game", "cd"];
-
 pub const STATUS_FILTERS: [&str; 5] = ["all", "planned", "in_progress", "done", "dropped"];
+pub const STATUS_FILTER_LABELS: [&str; 5] = ["все", "план", "смотрю", "готово", "брошено"];
 
 pub fn status_label(status: &str) -> &str {
     match status {
-        "planned" => "planned",
-        "in_progress" => "watching",
-        "done" => "done",
-        "dropped" => "dropped",
+        "planned" => "план",
+        "in_progress" => "смотрю",
+        "done" => "готово",
+        "dropped" => "брошено",
         _ => status,
+    }
+}
+
+/// Map Cyrillic key (ЙЦУКЕН) to Latin QWERTY. Returns None if no mapping needed.
+pub fn latin_key(c: char) -> Option<char> {
+    match c {
+        'й' => Some('q'),
+        'ц' => Some('w'),
+        'у' => Some('e'),
+        'к' => Some('r'),
+        'е' => Some('t'),
+        'н' => Some('y'),
+        'г' => Some('u'),
+        'ш' => Some('i'),
+        'щ' => Some('o'),
+        'з' => Some('p'),
+        'ф' => Some('a'),
+        'ы' => Some('s'),
+        'в' => Some('d'),
+        'а' => Some('f'),
+        'п' => Some('g'),
+        'р' => Some('h'),
+        'о' => Some('j'),
+        'л' => Some('k'),
+        'д' => Some('l'),
+        'я' => Some('z'),
+        'ч' => Some('x'),
+        'с' => Some('c'),
+        'м' => Some('v'),
+        'и' => Some('b'),
+        'т' => Some('n'),
+        'ь' => Some('m'),
+        'Й' => Some('Q'),
+        'Ц' => Some('W'),
+        'У' => Some('E'),
+        'К' => Some('R'),
+        'Е' => Some('T'),
+        'Н' => Some('Y'),
+        'Г' => Some('U'),
+        'Ш' => Some('I'),
+        'Щ' => Some('O'),
+        'З' => Some('P'),
+        'Ф' => Some('A'),
+        'Ы' => Some('S'),
+        'В' => Some('D'),
+        'А' => Some('F'),
+        'П' => Some('G'),
+        'Р' => Some('H'),
+        'О' => Some('J'),
+        'Л' => Some('K'),
+        'Д' => Some('L'),
+        'Я' => Some('Z'),
+        'Ч' => Some('X'),
+        'С' => Some('C'),
+        'М' => Some('V'),
+        'И' => Some('B'),
+        'Т' => Some('N'),
+        'Ь' => Some('M'),
+        _ => None,
     }
 }

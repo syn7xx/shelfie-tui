@@ -1,10 +1,16 @@
-use crossterm::event::{self, Event, KeyCode, KeyEvent};
+use crossterm::event::{self, Event, KeyCode};
 use ratatui::{Frame, Terminal};
 use std::io;
 
-use crate::db;
-use crate::tui::screens::library;
-use crate::tui::state::{ActiveScreen, ListItem, UiState, ITEM_TYPES, STATUS_FILTERS};
+use crate::db::{
+    self,
+    models::{CdDetails, MovieDetails},
+};
+use crate::provider;
+use crate::tui::screens::{add_item, detail, library};
+use crate::tui::state::{
+    latin_key, ActiveScreen, AddResult, DetailData, ListItem, UiState, ITEM_TYPES, STATUS_FILTERS,
+};
 use crate::tui::theme::Theme;
 
 pub struct AppState {
@@ -15,6 +21,7 @@ pub struct AppState {
     pub items: Vec<ListItem>,
     pub needs_load: bool,
     pub theme: Theme,
+    pub detail_data: Option<DetailData>,
 }
 
 impl AppState {
@@ -27,6 +34,7 @@ impl AppState {
             items: Vec::new(),
             needs_load: true,
             theme: Theme::default(),
+            detail_data: None,
         }
     }
 
@@ -39,14 +47,13 @@ impl AppState {
                 self.load_items()?;
                 self.needs_load = false;
             }
-
             terminal.draw(|f| self.render(f))?;
             self.handle_input()?;
         }
         Ok(())
     }
 
-    // ---- Data loading ----
+    // ---- DB ----
 
     fn load_items(&mut self) -> io::Result<()> {
         let item_type = ITEM_TYPES[self.ui.active_tab];
@@ -70,61 +77,76 @@ impl AppState {
 
         self.items = results
             .into_iter()
-            .map(|(item, user)| ListItem {
+            .map(|(item, user, edition)| ListItem {
                 id: item.id,
                 title: item.title,
                 year: item.year,
                 status: user.as_ref().map_or("planned".into(), |u| u.status.clone()),
                 rating: user.and_then(|u| u.rating),
+                edition,
             })
             .collect();
 
-        // Clamp selected index
         if self.items.is_empty() {
             self.ui.selected = 0;
             self.ui.scroll = 0;
         } else if self.ui.selected >= self.items.len() {
             self.ui.selected = self.items.len() - 1;
         }
-
         Ok(())
     }
 
-    // ---- Rendering ----
+    // ---- Render ----
 
     fn render(&self, f: &mut Frame) {
         let area = f.area();
-        match &self.ui.screen {
-            ActiveScreen::Library => {
-                library::render(f, &self.ui, &self.items, &self.theme, area);
-            }
-            ActiveScreen::Detail(_) => {
-                library::render(f, &self.ui, &self.items, &self.theme, area);
+        match self.ui.screen {
+            ActiveScreen::Library => library::render(f, &self.ui, &self.items, &self.theme, area),
+            ActiveScreen::AddItem => add_item::render(f, &self.ui, area),
+            ActiveScreen::Detail => {
+                detail::render(f, &self.ui, self.detail_data.as_ref(), &self.theme, area);
             }
         }
     }
 
-    // ---- Input handling ----
+    // ---- Input ----
 
     fn handle_input(&mut self) -> io::Result<()> {
-        if let Event::Key(key) = event::read()? {
-            match &self.ui.screen {
-                ActiveScreen::Library => self.handle_library_input(key),
-                _ => {
-                    if key.code == KeyCode::Esc || key.code == KeyCode::Char('q') {
-                        self.ui.screen = ActiveScreen::Library;
-                        self.needs_load = true;
-                    }
+        let Ok(event) = event::read() else {
+            return Ok(());
+        };
+        let Event::Key(key) = event else {
+            return Ok(());
+        };
+
+        // Normalize Cyrillic to Latin for hotkeys only (not text input)
+        let in_text = matches!(self.ui.screen, ActiveScreen::AddItem)
+            || self.ui.search_active
+            || self.ui.detail_rating_input;
+        let code = match key.code {
+            KeyCode::Char(c) => {
+                if in_text {
+                    KeyCode::Char(c)
+                } else {
+                    KeyCode::Char(latin_key(c).unwrap_or(c))
                 }
             }
+            other => other,
+        };
+
+        match self.ui.screen {
+            ActiveScreen::Library => self.input_library(code),
+            ActiveScreen::AddItem => self.input_add(code),
+            ActiveScreen::Detail => self.input_detail(code),
         }
         Ok(())
     }
 
-    fn handle_library_input(&mut self, key: KeyEvent) {
-        // Search mode
+    // ---- Library input ----
+
+    fn input_library(&mut self, code: KeyCode) {
         if self.ui.search_active {
-            match key.code {
+            match code {
                 KeyCode::Esc => {
                     self.ui.search_active = false;
                     self.ui.search_query.clear();
@@ -145,17 +167,13 @@ impl AppState {
             }
             return;
         }
-
-        match key.code {
-            KeyCode::Char('q') | KeyCode::Esc => self.running = false,
-
-            // Tabs 1-4
+        match code {
+            KeyCode::Char('q') => self.running = false,
+            KeyCode::Esc => self.running = false,
             KeyCode::Char('1') => self.switch_tab(0),
             KeyCode::Char('2') => self.switch_tab(1),
             KeyCode::Char('3') => self.switch_tab(2),
             KeyCode::Char('4') => self.switch_tab(3),
-
-            // Navigation
             KeyCode::Char('j') | KeyCode::Down => self.move_down(1),
             KeyCode::Char('k') | KeyCode::Up => self.move_up(1),
             KeyCode::Home => {
@@ -168,8 +186,6 @@ impl AppState {
             }
             KeyCode::PageDown => self.move_down(10),
             KeyCode::PageUp => self.move_up(10),
-
-            // Actions
             KeyCode::Char('/') => self.ui.search_active = true,
             KeyCode::Char('f') => self.cycle_filter(),
             KeyCode::Char('F') => {
@@ -177,19 +193,380 @@ impl AppState {
                 self.needs_load = true;
             }
             KeyCode::Char('a') => {
-                // Phase 1.4
+                self.ui.add_query.clear();
+                self.ui.add_cursor = 0;
+                self.ui.add_results.clear();
+                self.ui.add_selected = 0;
+                self.ui.add_searching = false;
+                self.ui.add_searched = false;
+                self.ui.screen = ActiveScreen::AddItem;
             }
             KeyCode::Char('d') => {
-                // Phase 1.5
+                if self.ui.selected < self.items.len() {
+                    self.ui.detail_id = self.items[self.ui.selected].id.clone();
+                    {
+                        let id = self.ui.detail_id.clone();
+                        self.load_detail_data(&id);
+                    }
+                    self.ui.detail_delete_confirm = true;
+                    self.ui.screen = ActiveScreen::Detail;
+                }
             }
             KeyCode::Enter => {
-                // Phase 1.5
+                if self.ui.selected < self.items.len() {
+                    self.ui.detail_id = self.items[self.ui.selected].id.clone();
+                    {
+                        let id = self.ui.detail_id.clone();
+                        self.load_detail_data(&id);
+                    }
+                    self.ui.detail_rating_input = false;
+                    self.ui.detail_rating_val.clear();
+                    self.ui.detail_delete_confirm = false;
+                    self.ui.screen = ActiveScreen::Detail;
+                }
             }
-
             _ => {}
         }
     }
 
+    // ---- Add input ----
+
+    fn input_add(&mut self, code: KeyCode) {
+        // Edition picker mode
+        if self.ui.add_pending.is_some() {
+            match code {
+                KeyCode::Esc => {
+                    self.ui.add_pending = None;
+                }
+                KeyCode::Enter => {
+                    let r = self.ui.add_pending.take().unwrap();
+                    let edition = ["DVD", "Blu-ray", "4K UHD"][self.ui.add_selected].to_string();
+                    self.save_from_provider(&r, &edition);
+                    self.ui.screen = ActiveScreen::Library;
+                    self.needs_load = true;
+                }
+                KeyCode::Up => {
+                    if self.ui.add_selected > 0 {
+                        self.ui.add_selected -= 1;
+                    }
+                }
+                KeyCode::Down => {
+                    if self.ui.add_selected < 2 {
+                        self.ui.add_selected += 1;
+                    }
+                }
+                _ => {}
+            }
+            return;
+        }
+
+        match code {
+            KeyCode::Esc => {
+                self.ui.screen = ActiveScreen::Library;
+            }
+            KeyCode::Enter => {
+                if self.ui.add_searching {
+                    return;
+                }
+                if !self.ui.add_results.is_empty() {
+                    let idx = self.ui.add_selected;
+                    if idx < self.ui.add_results.len() {
+                        let r = self.ui.add_results[idx].clone();
+                        if ITEM_TYPES[self.ui.active_tab] == "movie" {
+                            self.ui.add_pending = Some(r);
+                            self.ui.add_selected = 0;
+                        } else {
+                            self.save_from_provider(&r, "");
+                            self.ui.screen = ActiveScreen::Library;
+                            self.needs_load = true;
+                        }
+                    }
+                } else if !self.ui.add_query.is_empty() {
+                    self.do_provider_search();
+                }
+            }
+            KeyCode::Up => {
+                if self.ui.add_selected > 0 {
+                    self.ui.add_selected -= 1;
+                }
+            }
+            KeyCode::Down => {
+                if self.ui.add_selected + 1 < self.ui.add_results.len() {
+                    self.ui.add_selected += 1;
+                }
+            }
+            KeyCode::Backspace => {
+                let prev = Self::prev_char_boundary(&self.ui.add_query, self.ui.add_cursor);
+                if prev < self.ui.add_cursor {
+                    self.ui.add_query.remove(prev);
+                    self.ui.add_cursor = prev;
+                }
+                self.ui.add_searched = false;
+                self.ui.add_results.clear();
+            }
+            KeyCode::Left => {
+                self.ui.add_cursor =
+                    Self::prev_char_boundary(&self.ui.add_query, self.ui.add_cursor);
+            }
+            KeyCode::Right => {
+                self.ui.add_cursor =
+                    Self::next_char_boundary(&self.ui.add_query, self.ui.add_cursor);
+            }
+            KeyCode::Char(c) => {
+                self.ui.add_query.insert(self.ui.add_cursor, c);
+                self.ui.add_cursor += c.len_utf8();
+                self.ui.add_searched = false;
+                self.ui.add_results.clear();
+            }
+            _ => {}
+        }
+    }
+
+    fn do_provider_search(&mut self) {
+        let item_type = ITEM_TYPES[self.ui.active_tab];
+        let query = self.ui.add_query.clone();
+        self.ui.add_searching = true;
+
+        let results = match item_type {
+            "movie" => self
+                .rt
+                .block_on(async { provider::film_ru::search(&query).await }),
+            "cd" => self
+                .rt
+                .block_on(async { provider::deezer::search_albums(&query).await }),
+            _ => Err(crate::error::AppError::Other("unsupported type".into())),
+        };
+
+        self.ui.add_searching = false;
+        self.ui.add_searched = true;
+        self.ui.add_selected = 0;
+
+        self.ui.add_results = results
+            .map(|list| {
+                list.into_iter()
+                    .map(|r| AddResult {
+                        title: r.title,
+                        year: r.year,
+                        url: r.url,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+    }
+
+    fn save_from_provider(&mut self, result: &AddResult, edition: &str) {
+        let item_type = ITEM_TYPES[self.ui.active_tab];
+        match item_type {
+            "movie" => {
+                let data = self
+                    .rt
+                    .block_on(async { provider::film_ru::get_details(&result.url).await });
+                match data {
+                    Ok(data) => {
+                        let _ = self.rt.block_on(async {
+                            db::queries::create_movie(
+                                &self.db,
+                                &data.title,
+                                data.original_title.as_deref(),
+                                data.year,
+                                data.description.as_deref(),
+                                &MovieDetails {
+                                    item_id: String::new(),
+                                    runtime_min: data.runtime_min,
+                                    countries: Some(data.countries.join(", ")),
+                                    genres: Some(data.genres.join(", ")),
+                                    edition_type: Some(edition.to_string()),
+                                    director: data.director.clone(),
+                                },
+                            )
+                            .await
+                        });
+                    }
+                    Err(_) => {
+                        let _ = self.rt.block_on(async {
+                            db::queries::create_movie(
+                                &self.db,
+                                &result.title,
+                                None,
+                                result.year,
+                                None,
+                                &MovieDetails {
+                                    item_id: String::new(),
+                                    runtime_min: None,
+                                    countries: None,
+                                    genres: None,
+                                    edition_type: Some(edition.to_string()),
+                                    director: None,
+                                },
+                            )
+                            .await
+                        });
+                    }
+                }
+            }
+            "cd" => {
+                let id = result
+                    .url
+                    .rsplit('/')
+                    .next()
+                    .and_then(|s| s.parse::<i64>().ok());
+                if let Some(id) = id {
+                    let data = self
+                        .rt
+                        .block_on(async { provider::deezer::get_album_details(id).await });
+                    if let Ok(data) = data {
+                        let _ = self.rt.block_on(async {
+                            db::queries::create_cd(
+                                &self.db,
+                                &data.title,
+                                None,
+                                data.year,
+                                None,
+                                &CdDetails {
+                                    item_id: String::new(),
+                                    artist: data.artist,
+                                    album_type: data.album_type,
+                                    label: data.label,
+                                    catalog_number: None,
+                                    cd_format: None,
+                                    disc_count: None,
+                                    genres: Some(data.genres.join(", ")),
+                                    countries: None,
+                                    deezer_id: data.deezer_id,
+                                    rating: None,
+                                    comment: None,
+                                },
+                            )
+                            .await
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    // ---- Detail input ----
+
+    fn input_detail(&mut self, code: KeyCode) {
+        if self.ui.detail_delete_confirm {
+            match code {
+                KeyCode::Char('y') | KeyCode::Char('Y') => {
+                    let id = self.ui.detail_id.clone();
+                    let _ = self
+                        .rt
+                        .block_on(async { db::queries::delete_item(&self.db, &id).await });
+                    self.ui.screen = ActiveScreen::Library;
+                    self.needs_load = true;
+                }
+                KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
+                    self.ui.detail_delete_confirm = false;
+                }
+                _ => {}
+            }
+            return;
+        }
+
+        if self.ui.detail_rating_input {
+            match code {
+                KeyCode::Esc => {
+                    self.ui.detail_rating_input = false;
+                    self.ui.detail_rating_val.clear();
+                }
+                KeyCode::Enter => {
+                    if let Ok(r) = self.ui.detail_rating_val.parse::<i32>() {
+                        let id = self.ui.detail_id.clone();
+                        let rating = if r > 0 && r <= 10 { Some(r) } else { None };
+                        let _ = self.rt.block_on(async {
+                            db::queries::update_user_rating(&self.db, &id, rating).await
+                        });
+                        self.load_detail_data(&id);
+                        self.needs_load = true;
+                    }
+                    self.ui.detail_rating_input = false;
+                    self.ui.detail_rating_val.clear();
+                }
+                KeyCode::Backspace => {
+                    self.ui.detail_rating_val.pop();
+                }
+                KeyCode::Char(c) if c.is_ascii_digit() && self.ui.detail_rating_val.len() < 2 => {
+                    self.ui.detail_rating_val.push(c);
+                }
+                _ => {}
+            }
+            return;
+        }
+
+        match code {
+            KeyCode::Esc | KeyCode::Char('q') => {
+                self.ui.screen = ActiveScreen::Library;
+                self.needs_load = true;
+            }
+            KeyCode::Char('s') => {
+                let id = self.ui.detail_id.clone();
+                if let Some(item) = self.items.iter().find(|i| i.id == id) {
+                    let new_status = match item.status.as_str() {
+                        "planned" => "in_progress",
+                        "in_progress" => "done",
+                        "done" => "dropped",
+                        _ => "planned",
+                    };
+                    let sid = id.clone();
+                    let s = new_status.to_string();
+                    let _ = self.rt.block_on(async {
+                        db::queries::update_user_status(&self.db, &sid, &s).await
+                    });
+                    self.load_detail_data(&sid);
+                    self.needs_load = true;
+                }
+            }
+            KeyCode::Char('r') => {
+                self.ui.detail_rating_input = true;
+                self.ui.detail_rating_val.clear();
+            }
+            KeyCode::Char('d') => {
+                self.ui.detail_delete_confirm = true;
+            }
+            _ => {}
+        }
+    }
+
+    fn load_detail_data(&mut self, id: &str) {
+        let item = self
+            .rt
+            .block_on(async { db::queries::get_item(&self.db, id).await })
+            .ok()
+            .flatten();
+        let user = self
+            .rt
+            .block_on(async { db::queries::get_user_item(&self.db, id).await })
+            .ok()
+            .flatten();
+        let movie = self
+            .rt
+            .block_on(async { db::queries::get_movie_details(&self.db, id).await })
+            .ok()
+            .flatten();
+
+        self.detail_data = item.map(|li| DetailData {
+            title: li.title,
+            year: li.year,
+            status: user.as_ref().map_or("planned".into(), |u| u.status.clone()),
+            rating: user.as_ref().and_then(|u| u.rating),
+            description: li.description,
+            runtime: movie.as_ref().and_then(|m| m.runtime_min),
+            countries: movie
+                .as_ref()
+                .and_then(|m| m.countries.clone())
+                .unwrap_or_default(),
+            genres: movie
+                .as_ref()
+                .and_then(|m| m.genres.clone())
+                .unwrap_or_default(),
+            director: movie.as_ref().and_then(|m| m.director.clone()),
+            edition: movie.as_ref().and_then(|m| m.edition_type.clone()),
+        });
+    }
     // ---- Helpers ----
 
     fn switch_tab(&mut self, tab: usize) {
@@ -206,8 +583,7 @@ impl AppState {
             .iter()
             .position(|&s| s == self.ui.status_filter)
         {
-            let next = (pos + 1) % STATUS_FILTERS.len();
-            self.ui.status_filter = STATUS_FILTERS[next].into();
+            self.ui.status_filter = STATUS_FILTERS[(pos + 1) % STATUS_FILTERS.len()].into();
         }
         self.needs_load = true;
     }
@@ -218,8 +594,7 @@ impl AppState {
         }
         let len = self.items.len();
         self.ui.selected = (self.ui.selected + n).min(len - 1);
-
-        let visible = 20usize;
+        let visible = 20;
         if self.ui.selected >= self.ui.scroll + visible {
             self.ui.scroll = self.ui.selected.saturating_sub(visible - 1);
         }
@@ -230,5 +605,24 @@ impl AppState {
         if self.ui.selected < self.ui.scroll {
             self.ui.scroll = self.ui.selected;
         }
+    }
+
+    fn next_char_boundary(s: &str, pos: usize) -> usize {
+        s[pos..]
+            .chars()
+            .next()
+            .map(|c| pos + c.len_utf8())
+            .unwrap_or(pos)
+    }
+
+    fn prev_char_boundary(s: &str, mut pos: usize) -> usize {
+        if pos == 0 {
+            return 0;
+        }
+        pos -= 1;
+        while pos > 0 && !s.is_char_boundary(pos) {
+            pos -= 1;
+        }
+        pos
     }
 }

@@ -1,6 +1,7 @@
 use ratatui::style::Color;
 
 pub struct Theme {
+    #[allow(dead_code)]
     pub bg: Color,
     pub fg: Color,
     pub accent_movie: Color,
@@ -12,6 +13,7 @@ pub struct Theme {
     pub status_done: Color,
     pub status_dropped: Color,
     pub selected_bg: Color,
+    #[allow(dead_code)]
     pub tab_active: Color,
     pub tab_inactive: Color,
 }

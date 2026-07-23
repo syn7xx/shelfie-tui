@@ -137,7 +137,7 @@ app_settings   (key, value)
 - [x] Репозиторий
 - [x] План
 - [x] Фаза 0: Scaffold
-- [ ] Фаза 1: MVP
+- [x] Фаза 1: MVP
 - [ ] Фаза 2: Alpha
 - [ ] Фаза 3: Beta
 - [ ] Фаза 4: Release

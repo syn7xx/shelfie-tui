@@ -1,105 +1,170 @@
 use crate::error::AppError;
 use crate::provider::{MovieData, SearchResult};
 use reqwest::Client;
-use scraper::{Html, Selector};
-
-const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
-                         (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
+use serde::Deserialize;
 
 const BASE_URL: &str = "https://www.film.ru";
+const UA: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
+
+// ---- Search ----
 
 pub async fn search(query: &str) -> Result<Vec<SearchResult>, AppError> {
+    let q = query.trim();
+    if q.is_empty() {
+        return Ok(vec![]);
+    }
     let client = Client::builder()
-        .user_agent(USER_AGENT)
+        .user_agent(UA)
         .build()
         .map_err(|e| AppError::Other(e.to_string()))?;
+    let url = format!(
+        "{}/search/result?text={}&type=movies",
+        BASE_URL,
+        urlencoding::encode(q)
+    );
+    let html = client.get(&url).send().await?.text().await?;
+    Ok(parse_search_html(&html))
+}
 
-    let encoded = query.replace(' ', "+");
-    let url = format!("{}/search?text={}", BASE_URL, encoded);
+fn parse_search_html(html: &str) -> Vec<SearchResult> {
+    let needle = r#"href="/movies/"#;
+    let mut results = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut pos = 0usize;
 
-    let resp = client.get(&url).send().await?;
-    let body = resp.text().await?;
-    let doc = Html::parse_document(&body);
+    while let Some(i) = html[pos..].find(needle) {
+        let link_start = pos + i;
+        let abs = link_start + "href=\"/movies/".len();
+        let tail = html.get(abs..).unwrap_or("");
+        let Some(end) = tail.find('"') else { break };
+        let slug = tail[..end].to_string();
+        pos = abs + end;
+        if !html.is_char_boundary(pos) {
+            pos = next_char_boundary(html, pos);
+        }
 
-    let link_selectors = [
-        "a.movie_link",
-        ".film_list a.film_link",
-        ".movies_list a",
-        ".search-results a[href]",
-        ".block_movies_list a",
-        "a[href*=\"/movies/\"]",
-        "a[href*=\"/film/\"]",
-    ];
+        if slug.is_empty() || seen.contains(&slug) {
+            continue;
+        }
+        seen.insert(slug.clone());
 
-    let mut results: Vec<SearchResult> = Vec::new();
-    let mut seen_urls = std::collections::HashSet::new();
+        let tag_snippet = html
+            .get(link_start..link_start.saturating_add(2000))
+            .unwrap_or("");
+        let title = tag_snippet
+            .find("title=\"")
+            .and_then(|t| tag_snippet.get(t + 7..))
+            .and_then(|s| s.find('"').map(|e| &s[..e]))
+            .map(|t| t.trim_end_matches('.').trim().to_string())
+            .unwrap_or_else(|| slug.replace('-', " "));
 
-    for sel_str in &link_selectors {
-        if let Ok(sel) = Selector::parse(sel_str) {
-            for el in doc.select(&sel) {
-                let href = el.value().attr("href").unwrap_or("");
-                if href.is_empty() {
-                    continue;
+        let year = extract_year_near_link(tag_snippet);
+
+        results.push(SearchResult {
+            title,
+            year,
+            url: format!("{}/movies/{}", BASE_URL, slug),
+        });
+    }
+    results
+}
+
+fn extract_year_near_link(snippet: &str) -> Option<i32> {
+    let mut pos = 0;
+    while let Some(rel) = snippet[pos..].find("<span>") {
+        let start = pos + rel + 6;
+        let after = snippet.get(start..).unwrap_or("");
+        let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if digits.len() == 4 {
+            if let Ok(y) = digits.parse::<i32>() {
+                if (1900..=2039).contains(&y) {
+                    return Some(y);
                 }
-                let full_url = if href.starts_with("http") {
-                    href.to_string()
-                } else if href.starts_with('/') {
-                    format!("{}{}", BASE_URL, href)
-                } else {
-                    format!("{}/{}", BASE_URL, href)
-                };
-
-                if seen_urls.contains(&full_url) {
-                    continue;
-                }
-
-                let title = el.text().collect::<Vec<_>>().join("").trim().to_string();
-
-                if title.is_empty() || title.len() < 2 {
-                    continue;
-                }
-
-                let year = extract_year_from_text(&title);
-
-                seen_urls.insert(full_url.clone());
-                results.push(SearchResult {
-                    title: clean_title(title),
-                    year,
-                    url: full_url,
-                });
             }
         }
+        pos = start.saturating_add(1);
+        if !snippet.is_char_boundary(pos) {
+            pos = next_char_boundary(snippet, pos);
+        }
     }
+    None
+}
 
-    if results.is_empty() {
-        return Err(AppError::Parse("No search results found".into()));
-    }
+// ---- Detail (JSON-LD) ----
 
-    Ok(results)
+#[derive(Debug, Deserialize)]
+struct LdMovie {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default, rename = "alternateName")]
+    alternate_name: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    genre: Option<serde_json::Value>,
+    #[serde(default)]
+    duration: Option<String>,
+    #[serde(default, rename = "dateCreated")]
+    date_created: Option<serde_json::Value>,
+    #[serde(default, rename = "countryOfOrigin")]
+    country_of_origin: Option<serde_json::Value>,
+    #[serde(default)]
+    director: Option<serde_json::Value>,
 }
 
 pub async fn get_details(url: &str) -> Result<MovieData, AppError> {
     let client = Client::builder()
-        .user_agent(USER_AGENT)
+        .user_agent(UA)
         .build()
         .map_err(|e| AppError::Other(e.to_string()))?;
+    let html = client.get(url).send().await?.text().await?;
+    parse_movie_page(&html, url)
+}
 
-    let resp = client.get(url).send().await?;
-    let body = resp.text().await?;
-    let doc = Html::parse_document(&body);
-
-    let title = parse_title(&doc);
-    let original_title = parse_original_title(&doc);
-    let year = parse_year(&doc, &title);
-    let description = parse_description(&doc);
-    let runtime_min = parse_runtime(&doc);
-    let countries = parse_countries(&doc);
-    let genres = parse_genres(&doc);
-
-    if title.is_empty() {
-        return Err(AppError::Parse("Could not extract movie title".into()));
+fn next_char_boundary(s: &str, idx: usize) -> usize {
+    if idx >= s.len() || s.is_char_boundary(idx) {
+        return idx;
     }
+    let mut i = idx;
+    while i < s.len() && !s.is_char_boundary(i) {
+        i += 1;
+    }
+    i
+}
 
+fn parse_movie_page(html: &str, _url: &str) -> Result<MovieData, AppError> {
+    let ld = extract_jsonld_movie(html)?;
+
+    let title = ld.name.as_deref().unwrap_or("Unknown").trim().to_string();
+    let original_title = ld
+        .alternate_name
+        .clone()
+        .filter(|a| !a.trim().is_empty() && a.trim().to_lowercase() != title.to_lowercase());
+    let year = ld.date_created.as_ref().and_then(extract_year_from_ld);
+
+    let description = ld.description.filter(|d| !d.trim().is_empty());
+
+    let runtime_min = ld.duration.as_deref().and_then(parse_iso_duration);
+
+    let genres = ld
+        .genre
+        .as_ref()
+        .and_then(flatten_genres)
+        .unwrap_or_default();
+    let countries = ld
+        .country_of_origin
+        .as_ref()
+        .and_then(|v| match v {
+            serde_json::Value::Array(a) => Some(
+                a.iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect(),
+            ),
+            _ => None,
+        })
+        .unwrap_or_default();
+
+    let director = ld.director.as_ref().and_then(extract_director_from_ld);
     Ok(MovieData {
         title,
         original_title,
@@ -108,490 +173,144 @@ pub async fn get_details(url: &str) -> Result<MovieData, AppError> {
         runtime_min,
         countries,
         genres,
+        director,
     })
 }
 
-fn parse_title(doc: &Html) -> String {
-    // Try og:title meta first
-    if let Ok(sel) = Selector::parse("meta[property=\"og:title\"]") {
-        if let Some(el) = doc.select(&sel).next() {
-            if let Some(content) = el.value().attr("content") {
-                let t = content.trim();
-                if !t.is_empty() {
-                    return clean_title(t.to_string());
+fn extract_jsonld_movie(html: &str) -> Result<LdMovie, AppError> {
+    let needle = "application/ld+json";
+    let mut pos = 0usize;
+
+    while let Some(rel) = html[pos..].find("<script") {
+        let abs = pos + rel;
+        let tail = html.get(abs..).unwrap_or("");
+        let Some(gt) = tail.find('>') else {
+            break;
+        };
+        if !tail[..=gt].to_ascii_lowercase().contains(needle) {
+            pos = next_char_boundary(html, abs + 1);
+            continue;
+        }
+        let json_start = abs + gt + 1;
+        let body = html.get(json_start..).unwrap_or("");
+        let end = find_closing_script(body)?;
+        let raw = body[..end].trim();
+        pos = next_char_boundary(html, json_start + end + 9);
+
+        let v: serde_json::Value = match serde_json::from_str(raw) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        for node in collect_ld_nodes(&v) {
+            if !is_movie_type(&node) {
+                continue;
+            }
+            if let Ok(m) = serde_json::from_value::<LdMovie>(node) {
+                if m.name.as_ref().is_some_and(|s| !s.trim().is_empty()) {
+                    return Ok(m);
                 }
             }
         }
     }
-
-    // Try og:title with name attribute
-    if let Ok(sel) = Selector::parse("meta[name=\"og:title\"]") {
-        if let Some(el) = doc.select(&sel).next() {
-            if let Some(content) = el.value().attr("content") {
-                let t = content.trim();
-                if !t.is_empty() {
-                    return clean_title(t.to_string());
-                }
-            }
-        }
-    }
-
-    // Try h1
-    for h1_sel in &[
-        "h1",
-        "h1[itemprop=\"name\"]",
-        ".movie_title h1",
-        ".film-title h1",
-    ] {
-        if let Ok(sel) = Selector::parse(h1_sel) {
-            if let Some(el) = doc.select(&sel).next() {
-                let t: String = el.text().collect::<Vec<_>>().join("").trim().to_string();
-                if !t.is_empty() {
-                    return clean_title(t);
-                }
-            }
-        }
-    }
-
-    // Last resort: <title> tag
-    if let Ok(sel) = Selector::parse("title") {
-        if let Some(el) = doc.select(&sel).next() {
-            let t: String = el.text().collect::<Vec<_>>().join("").trim().to_string();
-            // Strip site suffix like " — Film.ru" or " | Film.ru"
-            let cleaned = t
-                .split(" — ")
-                .next()
-                .unwrap_or(&t)
-                .split(" | ")
-                .next()
-                .unwrap_or(&t)
-                .split(" - ")
-                .next()
-                .unwrap_or(&t)
-                .to_string();
-            if !cleaned.is_empty() {
-                return clean_title(cleaned);
-            }
-        }
-    }
-
-    String::new()
+    Err(AppError::Parse("No movie JSON-LD found".into()))
 }
 
-fn parse_original_title(doc: &Html) -> Option<String> {
-    let selectors = [
-        ".original-title",
-        ".original_title",
-        ".movie-original-title",
-        "[itemprop=\"alternateName\"]",
-        ".alt-title",
-    ];
-
-    for sel_str in &selectors {
-        if let Ok(sel) = Selector::parse(sel_str) {
-            if let Some(el) = doc.select(&sel).next() {
-                let t: String = el.text().collect::<Vec<_>>().join("").trim().to_string();
-                if !t.is_empty() && t.len() > 1 {
-                    return Some(t);
-                }
-            }
+fn find_closing_script(body: &str) -> Result<usize, AppError> {
+    let pat = b"</script>";
+    let b = body.as_bytes();
+    for i in 0..=b.len().saturating_sub(pat.len()) {
+        if b[i..i + pat.len()]
+            .iter()
+            .zip(pat)
+            .all(|(a, p)| a.to_ascii_lowercase() == *p)
+        {
+            return Ok(i);
         }
     }
-
-    None
+    Err(AppError::Parse("Unclosed script tag".into()))
 }
 
-fn parse_year(doc: &Html, title: &str) -> Option<i32> {
-    // Try extracting from title first (e.g. "Movie Name (2023)")
-    if let Some(y) = extract_year_from_text(title) {
-        return Some(y);
+fn collect_ld_nodes(v: &serde_json::Value) -> Vec<serde_json::Value> {
+    match v {
+        serde_json::Value::Array(arr) => arr.clone(),
+        serde_json::Value::Object(m) if m.contains_key("@graph") => m
+            .get("@graph")
+            .and_then(|g| g.as_array())
+            .cloned()
+            .unwrap_or_default(),
+        _ => vec![v.clone()],
     }
-
-    // Try meta tags
-    if let Ok(sel) = Selector::parse("meta[property=\"og:title\"]") {
-        if let Some(el) = doc.select(&sel).next() {
-            if let Some(content) = el.value().attr("content") {
-                if let Some(y) = extract_year_from_text(content) {
-                    return Some(y);
-                }
-            }
-        }
-    }
-
-    // Try year-specific elements
-    let year_selectors = [
-        ".movie-year",
-        ".film-year",
-        ".year",
-        "[itemprop=\"dateCreated\"]",
-        "span.year",
-        ".release-year",
-    ];
-
-    for sel_str in &year_selectors {
-        if let Ok(sel) = Selector::parse(sel_str) {
-            if let Some(el) = doc.select(&sel).next() {
-                let t: String = el.text().collect::<Vec<_>>().join("").trim().to_string();
-                if let Some(y) = extract_year_from_text(&t) {
-                    return Some(y);
-                }
-            }
-        }
-    }
-
-    // Try to find year in definition lists
-    if let Ok(sel) = Selector::parse("dt, .param-label, .info-label") {
-        for dt in doc.select(&sel) {
-            let label: String = dt.text().collect::<Vec<_>>().join("").trim().to_lowercase();
-            if label.contains("год") {
-                // Next sibling or following element
-                let dd_sel = Selector::parse("dd, .param-value, .info-value, span").ok();
-                if let Some(dd_sel) = dd_sel {
-                    let mut iter = doc.select(&dd_sel);
-                    if let Some(dd) = iter.next() {
-                        let t: String = dd.text().collect::<Vec<_>>().join("").trim().to_string();
-                        if let Some(y) = extract_year_from_text(&t) {
-                            return Some(y);
-                        }
-                    }
-                }
-                // Try next sibling text
-                if let Some(next) = dt.next_sibling() {
-                    if let Some(tn) = next.value().as_text() {
-                        if let Some(y) = extract_year_from_text(tn.trim()) {
-                            return Some(y);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    None
 }
 
-fn parse_description(doc: &Html) -> Option<String> {
-    // og:description meta
-    if let Ok(sel) = Selector::parse("meta[property=\"og:description\"]") {
-        if let Some(el) = doc.select(&sel).next() {
-            if let Some(content) = el.value().attr("content") {
-                let d = content.trim().to_string();
-                if !d.is_empty() {
-                    return Some(d);
-                }
-            }
-        }
+fn is_movie_type(v: &serde_json::Value) -> bool {
+    match v.get("@type") {
+        Some(serde_json::Value::String(s)) => s.eq_ignore_ascii_case("movie"),
+        Some(serde_json::Value::Array(a)) => a
+            .iter()
+            .any(|x| x.as_str().is_some_and(|s| s.eq_ignore_ascii_case("movie"))),
+        _ => false,
     }
-
-    // meta description
-    if let Ok(sel) = Selector::parse("meta[name=\"description\"]") {
-        if let Some(el) = doc.select(&sel).next() {
-            if let Some(content) = el.value().attr("content") {
-                let d = content.trim().to_string();
-                if !d.is_empty() {
-                    return Some(d);
-                }
-            }
-        }
-    }
-
-    // Description block
-    let desc_selectors = [
-        ".movie-description",
-        ".film-description",
-        ".synopsis",
-        "[itemprop=\"description\"]",
-        ".description",
-        ".film-synopsis",
-        ".movie-synopsis",
-    ];
-
-    for sel_str in &desc_selectors {
-        if let Ok(sel) = Selector::parse(sel_str) {
-            if let Some(el) = doc.select(&sel).next() {
-                let d: String = el.text().collect::<Vec<_>>().join(" ").trim().to_string();
-                // Collapse multiple spaces
-                let d = d.split_whitespace().collect::<Vec<_>>().join(" ");
-                if !d.is_empty() && d.len() > 20 {
-                    return Some(d);
-                }
-            }
-        }
-    }
-
-    None
 }
 
-fn parse_runtime(doc: &Html) -> Option<i32> {
-    // Look for text containing "мин" (Russian for "min")
-    let runtime_selectors = [
-        ".movie-runtime",
-        ".film-runtime",
-        ".runtime",
-        "[itemprop=\"duration\"]",
-    ];
-
-    for sel_str in &runtime_selectors {
-        if let Ok(sel) = Selector::parse(sel_str) {
-            if let Some(el) = doc.select(&sel).next() {
-                let t: String = el.text().collect::<Vec<_>>().join("").trim().to_string();
-                if let Some(mins) = parse_runtime_text(&t) {
-                    return Some(mins);
-                }
-            }
-        }
-    }
-
-    // Try definition list for "Время" or "Продолжительность"
-    if let Ok(sel) = Selector::parse("dt, .param-label, .info-label, th") {
-        for dt in doc.select(&sel) {
-            let label: String = dt.text().collect::<Vec<_>>().join("").trim().to_lowercase();
-            if label.contains("время")
-                || label.contains("продолжительность")
-                || label.contains("хронометраж")
-            {
-                if let Ok(dd_sel) = Selector::parse("dd, .param-value, .info-value, td, span") {
-                    if let Some(dd) = doc.select(&dd_sel).next() {
-                        let t: String = dd.text().collect::<Vec<_>>().join("").trim().to_string();
-                        if let Some(mins) = parse_runtime_text(&t) {
-                            return Some(mins);
-                        }
-                    }
-                }
-                if let Some(next) = dt.next_sibling() {
-                    if let Some(tn) = next.value().as_text() {
-                        if let Some(mins) = parse_runtime_text(tn.trim()) {
-                            return Some(mins);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // Search entire body text for runtime pattern as last resort
-    if let Ok(sel) = Selector::parse("body") {
-        if let Some(body) = doc.select(&sel).next() {
-            let full_text: String = body.text().collect::<Vec<_>>().join(" ");
-            if let Some(mins) = parse_runtime_text(&full_text) {
-                return Some(mins);
-            }
-        }
-    }
-
-    None
-}
-
-fn parse_countries(doc: &Html) -> Vec<String> {
-    // Try meta
-    if let Ok(sel) = Selector::parse("meta[itemprop=\"countryOfOrigin\"]") {
-        if let Some(el) = doc.select(&sel).next() {
-            if let Some(content) = el.value().attr("content") {
-                return split_and_clean(content);
-            }
-        }
-    }
-
-    // Try definition list
-    if let Ok(sel) = Selector::parse("dt, .param-label, .info-label, th") {
-        for dt in doc.select(&sel) {
-            let label: String = dt.text().collect::<Vec<_>>().join("").trim().to_lowercase();
-            if label.contains("страна") || label.contains("производство") {
-                if let Ok(dd_sel) = Selector::parse("dd, .param-value, .info-value, td, span, a") {
-                    let mut parts = Vec::new();
-                    for dd in doc.select(&dd_sel) {
-                        let t: String = dd.text().collect::<Vec<_>>().join("").trim().to_string();
-                        if !t.is_empty() {
-                            parts.push(t);
-                        }
-                    }
-                    if !parts.is_empty() {
-                        return parts;
-                    }
-                }
-                if let Some(next) = dt.next_sibling() {
-                    if let Some(tn) = next.value().as_text() {
-                        let t = tn.trim().to_string();
-                        if !t.is_empty() {
-                            return split_and_clean(&t);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Vec::new()
-}
-
-fn parse_genres(doc: &Html) -> Vec<String> {
-    // Try meta
-    for meta_sel in &[
-        "meta[property=\"og:video:tag\"]",
-        "meta[itemprop=\"genre\"]",
-        "meta[name=\"genre\"]",
-    ] {
-        if let Ok(sel) = Selector::parse(meta_sel) {
-            for el in doc.select(&sel) {
-                if let Some(content) = el.value().attr("content") {
-                    let t = content.trim().to_string();
-                    if !t.is_empty() && t.len() > 1 {
-                        return split_and_clean(&t);
-                    }
-                }
-            }
-        }
-    }
-
-    // Try genre links/spans
-    let genre_selectors = [
-        ".movie-genres a",
-        ".film-genres a",
-        ".genres a",
-        ".genre-list a",
-        "a[href*=\"/genre/\"]",
-        "a[href*=\"/genres/\"]",
-        ".genre-item",
-        "[itemprop=\"genre\"]",
-    ];
-
-    for sel_str in &genre_selectors {
-        if let Ok(sel) = Selector::parse(sel_str) {
-            let genres: Vec<String> = doc
-                .select(&sel)
-                .filter_map(|el| {
-                    let t: String = el.text().collect::<Vec<_>>().join("").trim().to_string();
-                    if t.is_empty() || t.len() < 2 {
-                        None
-                    } else {
-                        Some(t)
-                    }
+fn flatten_genres(v: &serde_json::Value) -> Option<Vec<String>> {
+    match v {
+        serde_json::Value::String(s) => Some(
+            s.split(',')
+                .map(|g| g.trim().to_string())
+                .filter(|g| !g.is_empty())
+                .collect(),
+        ),
+        serde_json::Value::Array(a) => {
+            let parts: Vec<String> = a
+                .iter()
+                .filter_map(|x| {
+                    x.as_str()
+                        .or_else(|| x.get("name").and_then(|n| n.as_str()))
                 })
+                .map(String::from)
                 .collect();
-            if !genres.is_empty() {
-                return genres;
+            if parts.is_empty() {
+                None
+            } else {
+                Some(parts)
             }
         }
+        _ => None,
     }
-
-    // Try definition list for "Жанр"
-    if let Ok(sel) = Selector::parse("dt, .param-label, .info-label, th") {
-        for dt in doc.select(&sel) {
-            let label: String = dt.text().collect::<Vec<_>>().join("").trim().to_lowercase();
-            if label.contains("жанр") {
-                if let Ok(dd_sel) = Selector::parse("dd, .param-value, .info-value, td, span, a") {
-                    let mut genres = Vec::new();
-                    for dd in doc.select(&dd_sel) {
-                        let t: String = dd.text().collect::<Vec<_>>().join("").trim().to_string();
-                        if !t.is_empty() && t.len() > 1 {
-                            genres.push(t);
-                        }
-                    }
-                    if !genres.is_empty() {
-                        return genres;
-                    }
-                }
-                if let Some(next) = dt.next_sibling() {
-                    if let Some(tn) = next.value().as_text() {
-                        let t = tn.trim().to_string();
-                        if !t.is_empty() {
-                            return split_and_clean(&t);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    Vec::new()
 }
 
-// --- Helpers ---
-
-fn extract_year_from_text(text: &str) -> Option<i32> {
-    // Try "(YYYY)" pattern
-    if let Some(start) = text.rfind('(') {
-        if let Some(end) = text[start..].find(')') {
-            let candidate = &text[start + 1..start + end];
-            if candidate.len() == 4 {
-                if let Ok(year) = candidate.parse::<i32>() {
-                    if year >= 1895 && year <= 2100 {
-                        return Some(year);
-                    }
-                }
-            }
-        }
+fn parse_iso_duration(dur: &str) -> Option<i32> {
+    let s = dur.strip_prefix("PT")?;
+    let mut total = 0i32;
+    let mut rest = s;
+    if let Some(h) = rest.find('H') {
+        total += rest[..h].parse::<i32>().ok()? * 60;
+        rest = &rest[h + 1..];
     }
-
-    // Try bare 4-digit year
-    for word in text.split_whitespace() {
-        let w = word.trim_matches(|c: char| !c.is_ascii_digit());
-        if w.len() == 4 {
-            if let Ok(year) = w.parse::<i32>() {
-                if year >= 1895 && year <= 2100 {
-                    return Some(year);
-                }
-            }
-        }
+    if let Some(m) = rest.find('M') {
+        total += rest[..m].parse::<i32>().ok()?;
     }
-
-    None
+    if total > 0 {
+        Some(total)
+    } else {
+        None
+    }
 }
 
-fn parse_runtime_text(text: &str) -> Option<i32> {
-    let text = text.to_lowercase();
-
-    // Pattern: "120 мин" or "120 мин." or "120 мин. / 02:00:00" etc.
-    for word in text.split_whitespace() {
-        let cleaned = word.trim_matches(|c: char| !c.is_ascii_digit());
-        if let Ok(n) = cleaned.parse::<i32>() {
-            if n > 0 && n < 1500 {
-                return Some(n);
-            }
-        }
+fn extract_year_from_ld(v: &serde_json::Value) -> Option<i32> {
+    match v {
+        serde_json::Value::Number(n) => n.as_i64().map(|y| y as i32).filter(|&y| y >= 1900 && y <= 2039),
+        serde_json::Value::String(s) => s.chars().take(4).collect::<String>().parse::<i32>().ok(),
+        _ => None,
     }
-
-    // Try "чч:мм:сс" format
-    for word in text.split_whitespace() {
-        let parts: Vec<&str> = word.split(':').collect();
-        if parts.len() == 2 {
-            if let (Ok(h), Ok(m)) = (parts[0].parse::<i32>(), parts[1].parse::<i32>()) {
-                return Some(h * 60 + m);
-            }
-        } else if parts.len() == 3 {
-            if let (Ok(h), Ok(m)) = (parts[0].parse::<i32>(), parts[1].parse::<i32>()) {
-                return Some(h * 60 + m);
-            }
-        }
-    }
-
-    None
 }
 
-fn clean_title(title: String) -> String {
-    // Strip year suffix like " (2023)" from the title
-    let mut t = title.trim().to_string();
-
-    // Remove trailing year in parentheses
-    if let Some(pos) = t.rfind('(') {
-        let rest = &t[pos..];
-        if rest.len() >= 6 && rest.len() <= 8 && rest.ends_with(')') {
-            let inner = &rest[1..rest.len() - 1];
-            if inner.len() == 4 && inner.parse::<i32>().is_ok() {
-                t = t[..pos].trim_end().to_string();
-            }
-        }
+fn extract_director_from_ld(v: &serde_json::Value) -> Option<String> {
+    match v {
+        serde_json::Value::Array(arr) => arr.first()
+            .and_then(|d| d.get("name"))
+            .and_then(|n| n.as_str())
+            .map(String::from),
+        _ => None,
     }
-
-    // Collapse whitespace
-    t.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn split_and_clean(text: &str) -> Vec<String> {
-    text.split(',')
-        .flat_map(|s| s.split('/'))
-        .flat_map(|s| s.split(';'))
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty() && s.len() > 1)
-        .collect()
 }
