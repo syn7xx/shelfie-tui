@@ -1,14 +1,15 @@
+mod cd;
+mod movie;
+
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Modifier, Style},
-    widgets::{Block, BorderType, Borders, Cell, Paragraph, Row, Table, Tabs},
+    style::Modifier,
+    widgets::{Block, BorderType, Borders, Paragraph, Table, Tabs},
     Frame,
 };
 
 use crate::tui::components;
-use crate::tui::state::{
-    status_label, ListItem, UiState, STATUS_FILTERS, STATUS_FILTER_LABELS, TAB_NAMES,
-};
+use crate::tui::state::{ListItem, UiState, STATUS_FILTERS, STATUS_FILTER_LABELS, TAB_NAMES};
 use crate::tui::theme::Theme;
 
 const TAB_EMOJI: [&str; 4] = ["🎬", "📖", "🎮", "🎵"];
@@ -76,27 +77,6 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
         return;
     }
 
-    let is_cd = state.active_tab == 3;
-
-    let header = if is_cd {
-        Row::new([
-            Cell::from("Название"),
-            Cell::from("Год"),
-            Cell::from("Артист"),
-            Cell::from("Тип"),
-            Cell::from("★"),
-        ])
-    } else {
-        Row::new([
-            Cell::from("Название"),
-            Cell::from("Год"),
-            Cell::from("Статус"),
-            Cell::from("Издание"),
-            Cell::from("★"),
-        ])
-    };
-    let header = header.style(theme.surface_style().add_modifier(Modifier::BOLD));
-
     let visible_rows = (area.height as usize).saturating_sub(3);
     let max_scroll = items.len().saturating_sub(visible_rows);
     let scroll = state.scroll.min(max_scroll);
@@ -104,66 +84,24 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
     let visible_end = (scroll + visible_rows).min(items.len());
     let selected = state.selected.min(items.len().saturating_sub(1));
 
-    let visible = &items[visible_start..visible_end];
-    let rows: Vec<Row> = visible
+    // Build (global_idx, item) pairs for zebra-stripe + selection
+    let visible: Vec<(usize, &ListItem)> = items[visible_start..visible_end]
         .iter()
         .enumerate()
-        .map(|(i, item)| {
-            let global = visible_start + i;
-            let is_selected = global == selected;
-            let base = if is_selected {
-                theme.row_selected_style()
-            } else {
-                theme.row_style(global % 2 == 0)
-            };
-            let label = status_label(&item.status);
-            let status_style = Style::default()
-                .fg(theme.status_color(&item.status))
-                .bg(base.bg.unwrap_or(theme.bg));
-
-            let prefix = if is_selected { "▐ " } else { "  " };
-
-            if is_cd {
-                Row::new([
-                    Cell::from(format!("{}{}", prefix, item.title)).style(base),
-                    Cell::from(item.year.map_or("-".into(), |y| y.to_string())).style(base),
-                    Cell::from(item.artist.as_deref().unwrap_or("-")).style(base),
-                    Cell::from(item.album_type.as_deref().unwrap_or("-")).style(base),
-                    Cell::from(item.rating.map_or("-".into(), |r| r.to_string())).style(base),
-                ])
-            } else {
-                Row::new([
-                    Cell::from(format!("{}{}", prefix, item.title)).style(base),
-                    Cell::from(item.year.map_or("-".into(), |y| y.to_string())).style(base),
-                    Cell::from(label).style(status_style),
-                    Cell::from(item.edition.as_deref().unwrap_or("-")).style(base),
-                    Cell::from(item.rating.map_or("-".into(), |r| r.to_string())).style(base),
-                ])
-            }
-        })
+        .map(|(i, item)| (visible_start + i, item))
         .collect();
+
+    // Dispatch to type-specific table builder
+    let (header, rows, widths) = match state.active_tab {
+        3 => cd::build_table(&visible, selected, theme),
+        _ => movie::build_table(&visible, selected, theme), // books/games share movie layout for now
+    };
+
+    let header = header.style(theme.surface_style().add_modifier(Modifier::BOLD));
 
     let main_chunks = Layout::default()
         .constraints([Constraint::Min(1), Constraint::Length(1)])
         .split(area);
-
-    let widths = if is_cd {
-        [
-            Constraint::Percentage(40),
-            Constraint::Length(6),
-            Constraint::Length(14),
-            Constraint::Length(10),
-            Constraint::Length(4),
-        ]
-    } else {
-        [
-            Constraint::Percentage(40),
-            Constraint::Length(6),
-            Constraint::Length(12),
-            Constraint::Length(12),
-            Constraint::Length(4),
-        ]
-    };
 
     let table = Table::new(rows, widths).header(header).block(
         Block::default()
@@ -190,7 +128,6 @@ fn render_status_bar(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) 
         let filter_label = STATUS_FILTER_LABELS[filter_idx];
 
         if state.active_tab == 3 {
-            // CDs don't have status
             format!(" q:выход  /:поиск  a:добавить   ║   1-4:вкладки  j/k:нав  Enter:детали")
         } else {
             format!(

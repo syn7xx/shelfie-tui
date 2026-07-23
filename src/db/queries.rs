@@ -8,8 +8,6 @@ pub struct ListRow {
     pub edition: Option<String>,
     pub cd_artist: Option<String>,
     pub cd_album_type: Option<String>,
-    pub cd_label: Option<String>,
-    pub cd_genres: Option<String>,
 }
 
 // ---- List ----
@@ -25,8 +23,7 @@ pub async fn list_items(
                ui.rating as ui_rating, ui.comment as ui_comment,
                ui.started_at as ui_started_at, ui.finished_at as ui_finished_at,
                COALESCE(md.edition_type, cd.cd_format) as item_edition,
-               cd.artist as cd_artist, cd.album_type as cd_album_type,
-               cd.label as cd_label, cd.genres as cd_genres
+               cd.artist as cd_artist, cd.album_type as cd_album_type
         FROM library_items li
         LEFT JOIN user_item ui ON li.id = ui.item_id
         LEFT JOIN movie_details md ON li.id = md.item_id
@@ -72,16 +69,12 @@ pub async fn list_items(
             let edition: Option<String> = row.try_get("item_edition").ok();
             let cd_artist: Option<String> = row.try_get("cd_artist").ok();
             let cd_album_type: Option<String> = row.try_get("cd_album_type").ok();
-            let cd_label: Option<String> = row.try_get("cd_label").ok();
-            let cd_genres: Option<String> = row.try_get("cd_genres").ok();
             ListRow {
                 item,
                 user,
                 edition,
                 cd_artist,
                 cd_album_type,
-                cd_label,
-                cd_genres,
             }
         })
         .collect();

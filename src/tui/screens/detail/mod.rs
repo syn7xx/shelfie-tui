@@ -1,0 +1,79 @@
+mod cd;
+mod helpers;
+mod movie;
+
+use ratatui::{
+    layout::{Constraint, Layout, Rect},
+    widgets::{Block, BorderType, Borders, Paragraph},
+    Frame,
+};
+
+use crate::tui::components;
+use crate::tui::state::{DetailData, UiState};
+use crate::tui::theme::Theme;
+
+pub fn render(
+    f: &mut Frame,
+    state: &UiState,
+    data: Option<&DetailData>,
+    theme: &Theme,
+    area: Rect,
+) {
+    // Delete confirmation modal
+    if state.detail_delete_confirm {
+        if let Some(d) = data {
+            let inner = components::render_modal_frame(f, area, " ⚠ Удаление ", theme);
+            let chunks = Layout::default()
+                .constraints([Constraint::Length(2), Constraint::Length(1)])
+                .split(inner);
+
+            let msg = format!("Удалить \"{}\"?", d.title);
+            f.render_widget(
+                Paragraph::new(msg).style(theme.header_style()).centered(),
+                chunks[0],
+            );
+            f.render_widget(
+                Paragraph::new("  [ y ] да     [ n ] нет  ")
+                    .style(theme.muted_style())
+                    .centered(),
+                chunks[1],
+            );
+        }
+        return;
+    }
+
+    // Normal detail view
+    let title_emoji = data.map_or("🎬", |d| if d.item_type == "cd" { "💿" } else { "🎬" });
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(theme.border_style())
+        .title(format!(" {} Детали ", title_emoji))
+        .title_style(theme.header_style());
+    let inner = block.inner(area);
+    f.render_widget(block, area);
+
+    if let Some(d) = data {
+        let inner_width = inner.width as usize;
+
+        // Dispatch to type-specific content builder
+        let lines = match d.item_type.as_str() {
+            "cd" => cd::build_content(d, state, theme, inner_width),
+            _ => movie::build_content(d, state, theme, inner_width), // movie/book/game default
+        };
+
+        let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();
+        let chunks = Layout::default().constraints(constraints).split(inner);
+
+        for (i, (_, line)) in lines.iter().enumerate() {
+            if i < chunks.len() {
+                f.render_widget(Paragraph::new(line.clone()), chunks[i]);
+            }
+        }
+    } else {
+        f.render_widget(
+            Paragraph::new("Загрузка...").style(theme.muted_style()),
+            inner,
+        );
+    }
+}
