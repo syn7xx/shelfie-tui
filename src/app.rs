@@ -102,7 +102,7 @@ impl AppState {
         let area = f.area();
         match self.ui.screen {
             ActiveScreen::Library => library::render(f, &self.ui, &self.items, &self.theme, area),
-            ActiveScreen::AddItem => add_item::render(f, &self.ui, area),
+            ActiveScreen::AddItem => add_item::render(f, &self.ui, &self.theme, area),
             ActiveScreen::Detail => {
                 detail::render(f, &self.ui, self.detail_data.as_ref(), &self.theme, area);
             }

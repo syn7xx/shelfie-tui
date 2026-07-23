@@ -1,20 +1,24 @@
 use crate::tui::state::UiState;
+use crate::tui::theme::Theme;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Color, Style},
-    widgets::{Block, Borders, List, ListItem as RListItem, Paragraph},
+    style::Style,
+    widgets::{Block, BorderType, Borders, List, ListItem as RListItem, Paragraph},
     Frame,
 };
 
 const EDITIONS: [&str; 3] = ["DVD", "Blu-ray", "4K UHD"];
 
-pub fn render(f: &mut Frame, state: &UiState, area: Rect) {
+pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
     // Edition type picker
     if state.add_pending.is_some() {
         let pending = state.add_pending.as_ref().unwrap();
         let block = Block::default()
             .borders(Borders::ALL)
-            .title(" Тип издания ");
+            .border_type(BorderType::Rounded)
+            .border_style(theme.border_style())
+            .title(" 💿 Тип издания ")
+            .title_style(theme.header_style());
         let inner = block.inner(area);
         f.render_widget(block, area);
 
@@ -27,8 +31,12 @@ pub fn render(f: &mut Frame, state: &UiState, area: Rect) {
             .split(inner);
 
         f.render_widget(
-            Paragraph::new(format!("Фильм: {}", pending.title))
-                .style(Style::default().fg(Color::White)),
+            Paragraph::new(format!(
+                "Фильм: {} ({})",
+                pending.title,
+                pending.year.map_or("-".into(), |y| y.to_string())
+            ))
+            .style(theme.header_style()),
             chunks[0],
         );
 
@@ -37,18 +45,22 @@ pub fn render(f: &mut Frame, state: &UiState, area: Rect) {
             .enumerate()
             .map(|(i, e)| {
                 let style = if i == state.add_selected {
-                    Style::default().fg(Color::Black).bg(Color::White)
+                    Style::default().fg(theme.fg).bg(theme.selected_bg)
                 } else {
-                    Style::default().fg(Color::White)
+                    Style::default().fg(theme.fg)
                 };
-                RListItem::new(*e).style(style)
+                let label = if i == state.add_selected {
+                    format!("▐ {}", e)
+                } else {
+                    format!("  {}", e)
+                };
+                RListItem::new(label).style(style)
             })
             .collect();
         f.render_widget(List::new(items), chunks[1]);
 
         f.render_widget(
-            Paragraph::new("Enter: выбрать  Esc: отмена  ↑↓: навигация")
-                .style(Style::default().fg(Color::DarkGray)),
+            Paragraph::new("Enter: выбрать  Esc: отмена  ↑↓: навигация").style(theme.muted_style()),
             chunks[2],
         );
         return;
@@ -57,37 +69,40 @@ pub fn render(f: &mut Frame, state: &UiState, area: Rect) {
     // Normal search view
     let block = Block::default()
         .borders(Borders::ALL)
-        .title(" Добавление (Esc: отмена) ");
+        .border_type(BorderType::Rounded)
+        .border_style(theme.border_style())
+        .title(" 🔍 Добавление (Esc: отмена) ")
+        .title_style(theme.header_style());
     let inner = block.inner(area);
     f.render_widget(block, area);
 
     let chunks = Layout::default()
         .constraints([
-            Constraint::Length(2),
+            Constraint::Length(3),
             Constraint::Min(0),
             Constraint::Length(1),
         ])
         .split(inner);
 
     let search_display = if state.add_query.is_empty() {
-        "Поиск: _".to_string()
+        "▸ _".to_string()
     } else {
         let c = state.add_cursor.min(state.add_query.len());
-        format!("Поиск: {}|{}", &state.add_query[..c], &state.add_query[c..])
+        format!("▸ {}|{}", &state.add_query[..c], &state.add_query[c..])
     };
     f.render_widget(
-        Paragraph::new(search_display).style(Style::default().fg(Color::White)),
+        Paragraph::new(search_display).style(Style::default().fg(theme.fg)),
         chunks[0],
     );
 
     if state.add_searching {
         f.render_widget(
-            Paragraph::new("Поиск...").style(Style::default().fg(Color::Gray)),
+            Paragraph::new("  ⏳  Поиск...").style(theme.muted_style()),
             chunks[1],
         );
     } else if state.add_searched && state.add_results.is_empty() {
         f.render_widget(
-            Paragraph::new("Ничего не найдено").style(Style::default().fg(Color::Gray)),
+            Paragraph::new("  ❌ Ничего не найдено").style(theme.muted_style()),
             chunks[1],
         );
     } else if !state.add_results.is_empty() {
@@ -97,12 +112,18 @@ pub fn render(f: &mut Frame, state: &UiState, area: Rect) {
             .enumerate()
             .map(|(i, r)| {
                 let style = if i == state.add_selected {
-                    Style::default().fg(Color::Black).bg(Color::White)
+                    Style::default().fg(theme.fg).bg(theme.selected_bg)
                 } else {
-                    Style::default().fg(Color::White)
+                    Style::default().fg(theme.fg)
+                };
+                let prefix = if i == state.add_selected {
+                    "▐ "
+                } else {
+                    "  "
                 };
                 RListItem::new(format!(
-                    "{} ({})",
+                    "{}{} ({})",
+                    prefix,
                     r.title,
                     r.year.map_or("-".into(), |y| y.to_string())
                 ))
@@ -117,8 +138,5 @@ pub fn render(f: &mut Frame, state: &UiState, area: Rect) {
     } else {
         "Enter: выбрать  Esc: отмена  ↑↓: навигация"
     };
-    f.render_widget(
-        Paragraph::new(hint).style(Style::default().fg(Color::DarkGray)),
-        chunks[2],
-    );
+    f.render_widget(Paragraph::new(hint).style(theme.muted_style()), chunks[2]);
 }
