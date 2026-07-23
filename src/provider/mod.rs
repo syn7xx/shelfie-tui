@@ -1,0 +1,32 @@
+pub mod deezer;
+pub mod film_ru;
+
+#[derive(Debug, Clone)]
+pub struct SearchResult {
+    pub title: String,
+    pub year: Option<i32>,
+    pub url: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct MovieData {
+    pub title: String,
+    pub original_title: Option<String>,
+    pub year: Option<i32>,
+    pub description: Option<String>,
+    pub runtime_min: Option<i32>,
+    pub countries: Vec<String>,
+    pub genres: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CdData {
+    pub title: String,
+    pub artist: Option<String>,
+    pub year: Option<i32>,
+    pub album_type: Option<String>,
+    pub label: Option<String>,
+    pub genres: Vec<String>,
+    pub deezer_id: Option<i64>,
+    pub track_count: Option<i32>,
+}

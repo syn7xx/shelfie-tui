@@ -1,0 +1,249 @@
+use crate::db::models::{CdDetails, LibraryItem, MovieDetails, UserItem};
+use sqlx::SqlitePool;
+use uuid::Uuid;
+
+// ---- List ----
+
+pub async fn list_items(
+    pool: &SqlitePool,
+    item_type: Option<&str>,
+    status: Option<&str>,
+    search: Option<&str>,
+) -> Result<Vec<(LibraryItem, Option<UserItem>)>, sqlx::Error> {
+    let query = "
+        SELECT li.*, ui.item_id as ui_item_id, ui.status as ui_status,
+               ui.rating as ui_rating, ui.comment as ui_comment,
+               ui.started_at as ui_started_at, ui.finished_at as ui_finished_at
+        FROM library_items li
+        LEFT JOIN user_item ui ON li.id = ui.item_id
+        WHERE (?1 IS NULL OR li.item_type = ?1)
+          AND (?2 IS NULL OR ui.status = ?2 OR (ui.status IS NULL AND ?2 = 'planned'))
+          AND (?3 IS NULL OR li.title LIKE '%' || ?3 || '%')
+        ORDER BY li.title
+    ";
+
+    let rows = sqlx::query(query)
+        .bind(item_type)
+        .bind(status)
+        .bind(search)
+        .fetch_all(pool)
+        .await?;
+
+    let items: Vec<(LibraryItem, Option<UserItem>)> = rows
+        .into_iter()
+        .map(|row| {
+            use sqlx::Row;
+            let item = LibraryItem {
+                id: row.get("id"),
+                item_type: row.get("item_type"),
+                title: row.get("title"),
+                original_title: row.get("original_title"),
+                year: row.get("year"),
+                description: row.get("description"),
+                created_at: row.get("created_at"),
+                updated_at: row.get("updated_at"),
+            };
+            let user = match row.try_get::<Option<String>, _>("ui_item_id") {
+                Ok(Some(_)) => Some(UserItem {
+                    item_id: row.get("ui_item_id"),
+                    status: row.get("ui_status"),
+                    rating: row.get("ui_rating"),
+                    comment: row.get("ui_comment"),
+                    started_at: row.get("ui_started_at"),
+                    finished_at: row.get("ui_finished_at"),
+                }),
+                _ => None,
+            };
+            (item, user)
+        })
+        .collect();
+
+    Ok(items)
+}
+
+// ---- Get by ID ----
+
+pub async fn get_item(pool: &SqlitePool, id: &str) -> Result<Option<LibraryItem>, sqlx::Error> {
+    sqlx::query_as::<_, LibraryItem>("SELECT * FROM library_items WHERE id = ?1")
+        .bind(id)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn get_user_item(
+    pool: &SqlitePool,
+    item_id: &str,
+) -> Result<Option<UserItem>, sqlx::Error> {
+    sqlx::query_as::<_, UserItem>("SELECT * FROM user_item WHERE item_id = ?1")
+        .bind(item_id)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn get_movie_details(
+    pool: &SqlitePool,
+    item_id: &str,
+) -> Result<Option<MovieDetails>, sqlx::Error> {
+    sqlx::query_as::<_, MovieDetails>("SELECT * FROM movie_details WHERE item_id = ?1")
+        .bind(item_id)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn get_cd_details(
+    pool: &SqlitePool,
+    item_id: &str,
+) -> Result<Option<CdDetails>, sqlx::Error> {
+    sqlx::query_as::<_, CdDetails>("SELECT * FROM cd_details WHERE item_id = ?1")
+        .bind(item_id)
+        .fetch_optional(pool)
+        .await
+}
+
+// ---- Create ----
+
+pub async fn create_movie(
+    pool: &SqlitePool,
+    title: &str,
+    original_title: Option<&str>,
+    year: Option<i32>,
+    description: Option<&str>,
+    details: &MovieDetails,
+) -> Result<LibraryItem, sqlx::Error> {
+    let id = Uuid::new_v4().to_string();
+
+    sqlx::query(
+        "INSERT INTO library_items (id, item_type, title, original_title, year, description) VALUES (?1, 'movie', ?2, ?3, ?4, ?5)"
+    )
+        .bind(&id)
+        .bind(title)
+        .bind(original_title)
+        .bind(year)
+        .bind(description)
+        .execute(pool)
+        .await?;
+
+    sqlx::query(
+        "INSERT INTO movie_details (item_id, runtime_min, countries, genres, edition_type) VALUES (?1, ?2, ?3, ?4, ?5)"
+    )
+        .bind(&id)
+        .bind(details.runtime_min)
+        .bind(&details.countries)
+        .bind(&details.genres)
+        .bind(&details.edition_type)
+        .execute(pool)
+        .await?;
+
+    sqlx::query("INSERT INTO user_item (item_id) VALUES (?1)")
+        .bind(&id)
+        .execute(pool)
+        .await?;
+
+    get_item(pool, &id).await.map(|o| o.unwrap())
+}
+
+pub async fn create_cd(
+    pool: &SqlitePool,
+    title: &str,
+    original_title: Option<&str>,
+    year: Option<i32>,
+    description: Option<&str>,
+    details: &CdDetails,
+) -> Result<LibraryItem, sqlx::Error> {
+    let id = Uuid::new_v4().to_string();
+
+    sqlx::query(
+        "INSERT INTO library_items (id, item_type, title, original_title, year, description) VALUES (?1, 'cd', ?2, ?3, ?4, ?5)"
+    )
+        .bind(&id)
+        .bind(title)
+        .bind(original_title)
+        .bind(year)
+        .bind(description)
+        .execute(pool)
+        .await?;
+
+    sqlx::query(
+        "INSERT INTO cd_details (item_id, artist, album_type, label, catalog_number, cd_format, disc_count, genres, countries, deezer_id, rating, comment) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+    )
+        .bind(&id)
+        .bind(&details.artist)
+        .bind(&details.album_type)
+        .bind(&details.label)
+        .bind(&details.catalog_number)
+        .bind(&details.cd_format)
+        .bind(details.disc_count)
+        .bind(&details.genres)
+        .bind(&details.countries)
+        .bind(details.deezer_id)
+        .bind(details.rating)
+        .bind(&details.comment)
+        .execute(pool)
+        .await?;
+
+    sqlx::query("INSERT INTO user_item (item_id) VALUES (?1)")
+        .bind(&id)
+        .execute(pool)
+        .await?;
+
+    get_item(pool, &id).await.map(|o| o.unwrap())
+}
+
+// ---- Update ----
+
+pub async fn update_item(
+    pool: &SqlitePool,
+    id: &str,
+    title: &str,
+    original_title: Option<&str>,
+    year: Option<i32>,
+    description: Option<&str>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE library_items SET title = ?2, original_title = ?3, year = ?4, description = ?5, updated_at = datetime('now') WHERE id = ?1"
+    )
+        .bind(id)
+        .bind(title)
+        .bind(original_title)
+        .bind(year)
+        .bind(description)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn update_user_status(
+    pool: &SqlitePool,
+    item_id: &str,
+    status: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE user_item SET status = ?2 WHERE item_id = ?1")
+        .bind(item_id)
+        .bind(status)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn update_user_rating(
+    pool: &SqlitePool,
+    item_id: &str,
+    rating: Option<i32>,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE user_item SET rating = ?2 WHERE item_id = ?1")
+        .bind(item_id)
+        .bind(rating)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+// ---- Delete ----
+
+pub async fn delete_item(pool: &SqlitePool, id: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM library_items WHERE id = ?1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
