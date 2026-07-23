@@ -20,6 +20,7 @@ pub struct Theme {
     pub success: Color,
     pub error: Color,
     pub header_bg: Color,
+    pub row_alt_bg: Color,
 }
 
 impl Default for Theme {
@@ -45,6 +46,7 @@ impl Default for Theme {
             success: Color::Rgb(158, 206, 106),
             error: Color::Rgb(247, 118, 142),
             header_bg: Color::Rgb(36, 40, 59),
+            row_alt_bg: Color::Rgb(30, 30, 46),
         }
     }
 }
@@ -92,16 +94,12 @@ impl Theme {
         if is_even {
             Style::default().fg(self.fg)
         } else {
-            Style::default().fg(self.fg).bg(Color::Rgb(30, 30, 46))
+            Style::default().fg(self.fg).bg(self.row_alt_bg)
         }
     }
 
     pub fn muted_style(&self) -> Style {
         Style::default().fg(self.muted)
-    }
-
-    pub fn accent_style(&self) -> Style {
-        Style::default().fg(self.fg).add_modifier(Modifier::BOLD)
     }
 
     pub fn surface_style(&self) -> Style {

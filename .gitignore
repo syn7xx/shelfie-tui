@@ -5,3 +5,7 @@
 *.db-shm
 .env
 *.log
+
+# dev artifacts
+docs/superpowers/
+.superpowers/

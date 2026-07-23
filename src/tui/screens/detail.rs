@@ -70,7 +70,7 @@ pub fn render(
         // -- Статус section --
         lines.push((
             Constraint::Length(1),
-            Line::from(Span::styled("── Статус ──", theme.accent_style())),
+            Line::from(Span::styled("── Статус ──", theme.header_style())),
         ));
         lines.push((Constraint::Length(1), status_line(d, state, theme)));
         if let Some(ref ed) = d.edition {
@@ -86,7 +86,7 @@ pub fn render(
         // -- Информация section --
         lines.push((
             Constraint::Length(1),
-            Line::from(Span::styled("── Информация ──", theme.accent_style())),
+            Line::from(Span::styled("── Информация ──", theme.header_style())),
         ));
 
         // Description (up to 4 lines)

@@ -83,12 +83,7 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
         Cell::from("Издание"),
         Cell::from("★"),
     ])
-    .style(
-        Style::default()
-            .fg(theme.fg)
-            .add_modifier(Modifier::BOLD)
-            .bg(theme.surface),
-    );
+    .style(theme.surface_style().add_modifier(Modifier::BOLD));
 
     let visible_rows = (area.height as usize).saturating_sub(3);
     let max_scroll = items.len().saturating_sub(visible_rows);
