@@ -46,6 +46,13 @@ pub struct DetailData {
     pub genres: String,
     pub director: Option<String>,
     pub edition: Option<String>,
+    pub item_type: String,
+    // CD-specific
+    pub cd_artist: Option<String>,
+    pub cd_album_type: Option<String>,
+    pub cd_label: Option<String>,
+    pub cd_format: Option<String>,
+    pub cd_genres: Option<String>,
 }
 
 pub struct ListItem {
@@ -55,6 +62,9 @@ pub struct ListItem {
     pub status: String,
     pub rating: Option<i32>,
     pub edition: Option<String>,
+    // CD-specific
+    pub artist: Option<String>,
+    pub album_type: Option<String>,
 }
 
 impl Default for UiState {

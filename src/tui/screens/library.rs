@@ -76,14 +76,26 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
         return;
     }
 
-    let header = Row::new([
-        Cell::from("Название"),
-        Cell::from("Год"),
-        Cell::from("Статус"),
-        Cell::from("Издание"),
-        Cell::from("★"),
-    ])
-    .style(theme.surface_style().add_modifier(Modifier::BOLD));
+    let is_cd = state.active_tab == 3;
+
+    let header = if is_cd {
+        Row::new([
+            Cell::from("Название"),
+            Cell::from("Год"),
+            Cell::from("Артист"),
+            Cell::from("Тип"),
+            Cell::from("★"),
+        ])
+    } else {
+        Row::new([
+            Cell::from("Название"),
+            Cell::from("Год"),
+            Cell::from("Статус"),
+            Cell::from("Издание"),
+            Cell::from("★"),
+        ])
+    };
+    let header = header.style(theme.surface_style().add_modifier(Modifier::BOLD));
 
     let visible_rows = (area.height as usize).saturating_sub(3);
     let max_scroll = items.len().saturating_sub(visible_rows);
@@ -111,13 +123,23 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
 
             let prefix = if is_selected { "▐ " } else { "  " };
 
-            Row::new([
-                Cell::from(format!("{}{}", prefix, item.title)).style(base),
-                Cell::from(item.year.map_or("-".into(), |y| y.to_string())).style(base),
-                Cell::from(label).style(status_style),
-                Cell::from(item.edition.as_deref().unwrap_or("-")).style(base),
-                Cell::from(item.rating.map_or("-".into(), |r| r.to_string())).style(base),
-            ])
+            if is_cd {
+                Row::new([
+                    Cell::from(format!("{}{}", prefix, item.title)).style(base),
+                    Cell::from(item.year.map_or("-".into(), |y| y.to_string())).style(base),
+                    Cell::from(item.artist.as_deref().unwrap_or("-")).style(base),
+                    Cell::from(item.album_type.as_deref().unwrap_or("-")).style(base),
+                    Cell::from(item.rating.map_or("-".into(), |r| r.to_string())).style(base),
+                ])
+            } else {
+                Row::new([
+                    Cell::from(format!("{}{}", prefix, item.title)).style(base),
+                    Cell::from(item.year.map_or("-".into(), |y| y.to_string())).style(base),
+                    Cell::from(label).style(status_style),
+                    Cell::from(item.edition.as_deref().unwrap_or("-")).style(base),
+                    Cell::from(item.rating.map_or("-".into(), |r| r.to_string())).style(base),
+                ])
+            }
         })
         .collect();
 
@@ -125,13 +147,23 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
         .constraints([Constraint::Min(1), Constraint::Length(1)])
         .split(area);
 
-    let widths = [
-        Constraint::Percentage(40),
-        Constraint::Length(6),
-        Constraint::Length(12),
-        Constraint::Length(12),
-        Constraint::Length(4),
-    ];
+    let widths = if is_cd {
+        [
+            Constraint::Percentage(40),
+            Constraint::Length(6),
+            Constraint::Length(14),
+            Constraint::Length(10),
+            Constraint::Length(4),
+        ]
+    } else {
+        [
+            Constraint::Percentage(40),
+            Constraint::Length(6),
+            Constraint::Length(12),
+            Constraint::Length(12),
+            Constraint::Length(4),
+        ]
+    };
 
     let table = Table::new(rows, widths).header(header).block(
         Block::default()
@@ -145,22 +177,27 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
 }
 
 fn render_status_bar(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
-    let filter_idx = STATUS_FILTERS
-        .iter()
-        .position(|&s| s == state.status_filter)
-        .unwrap_or(0);
-    let filter_label = STATUS_FILTER_LABELS[filter_idx];
-
     let text = if state.search_active {
         format!(
             " поиск: {}  (Enter: применить  Esc: отмена)",
             state.search_query
         )
     } else {
-        format!(
-            " q:выход  f:фильтр({})  /:поиск  a:добавить   ║   1-4:вкладки  j/k:нав  Enter:детали",
-            filter_label
-        )
+        let filter_idx = STATUS_FILTERS
+            .iter()
+            .position(|&s| s == state.status_filter)
+            .unwrap_or(0);
+        let filter_label = STATUS_FILTER_LABELS[filter_idx];
+
+        if state.active_tab == 3 {
+            // CDs don't have status
+            format!(" q:выход  /:поиск  a:добавить   ║   1-4:вкладки  j/k:нав  Enter:детали")
+        } else {
+            format!(
+                " q:выход  f:фильтр({})  /:поиск  a:добавить   ║   1-4:вкладки  j/k:нав  Enter:детали",
+                filter_label
+            )
+        }
     };
 
     f.render_widget(Paragraph::new(text).style(theme.muted_style()), area);

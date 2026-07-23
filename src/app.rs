@@ -77,13 +77,18 @@ impl AppState {
 
         self.items = results
             .into_iter()
-            .map(|(item, user, edition)| ListItem {
-                id: item.id,
-                title: item.title,
-                year: item.year,
-                status: user.as_ref().map_or("planned".into(), |u| u.status.clone()),
-                rating: user.and_then(|u| u.rating),
-                edition,
+            .map(|row| ListItem {
+                id: row.item.id,
+                title: row.item.title,
+                year: row.item.year,
+                status: row
+                    .user
+                    .as_ref()
+                    .map_or("planned".into(), |u| u.status.clone()),
+                rating: row.user.as_ref().and_then(|u| u.rating),
+                edition: row.edition,
+                artist: row.cd_artist,
+                album_type: row.cd_album_type,
             })
             .collect();
 
@@ -531,6 +536,9 @@ impl AppState {
                 self.needs_load = true;
             }
             KeyCode::Char('s') => {
+                if self.ui.active_tab == 3 {
+                    return; // CDs don't have status
+                }
                 let id = self.ui.detail_id.clone();
                 if let Some(item) = self.items.iter().find(|i| i.id == id) {
                     let new_status = match item.status.as_str() {
@@ -575,24 +583,38 @@ impl AppState {
             .block_on(async { db::queries::get_movie_details(&self.db, id).await })
             .ok()
             .flatten();
+        let cd = self
+            .rt
+            .block_on(async { db::queries::get_cd_details(&self.db, id).await })
+            .ok()
+            .flatten();
 
-        self.detail_data = item.map(|li| DetailData {
-            title: li.title,
-            year: li.year,
-            status: user.as_ref().map_or("planned".into(), |u| u.status.clone()),
-            rating: user.as_ref().and_then(|u| u.rating),
-            description: li.description,
-            runtime: movie.as_ref().and_then(|m| m.runtime_min),
-            countries: movie
-                .as_ref()
-                .and_then(|m| m.countries.clone())
-                .unwrap_or_default(),
-            genres: movie
-                .as_ref()
-                .and_then(|m| m.genres.clone())
-                .unwrap_or_default(),
-            director: movie.as_ref().and_then(|m| m.director.clone()),
-            edition: movie.as_ref().and_then(|m| m.edition_type.clone()),
+        self.detail_data = item.map(|li| {
+            let item_type = li.item_type.clone();
+            DetailData {
+                title: li.title,
+                year: li.year,
+                status: user.as_ref().map_or("planned".into(), |u| u.status.clone()),
+                rating: user.as_ref().and_then(|u| u.rating),
+                description: li.description,
+                runtime: movie.as_ref().and_then(|m| m.runtime_min),
+                countries: movie
+                    .as_ref()
+                    .and_then(|m| m.countries.clone())
+                    .unwrap_or_default(),
+                genres: movie
+                    .as_ref()
+                    .and_then(|m| m.genres.clone())
+                    .unwrap_or_default(),
+                director: movie.as_ref().and_then(|m| m.director.clone()),
+                edition: movie.as_ref().and_then(|m| m.edition_type.clone()),
+                item_type,
+                cd_artist: cd.as_ref().and_then(|c| c.artist.clone()),
+                cd_album_type: cd.as_ref().and_then(|c| c.album_type.clone()),
+                cd_label: cd.as_ref().and_then(|c| c.label.clone()),
+                cd_format: cd.as_ref().and_then(|c| c.cd_format.clone()),
+                cd_genres: cd.as_ref().and_then(|c| c.genres.clone()),
+            }
         });
     }
     // ---- Helpers ----
@@ -607,6 +629,9 @@ impl AppState {
     }
 
     fn cycle_filter(&mut self) {
+        if self.ui.active_tab == 3 {
+            return; // CDs don't have status
+        }
         if let Some(pos) = STATUS_FILTERS
             .iter()
             .position(|&s| s == self.ui.status_filter)
