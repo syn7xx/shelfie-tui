@@ -60,8 +60,7 @@ fn parse_search_html(html: &str) -> Vec<SearchResult> {
             let year = spans
                 .last()
                 .and_then(|s| s.split(',').next())
-                .and_then(|y| y.trim().parse::<i32>().ok())
-                .filter(|&y| (1900..=2039).contains(&y));
+                .and_then(|y| y.trim().parse::<i32>().ok());
 
             Some(SearchResult {
                 title,
@@ -281,10 +280,7 @@ fn parse_iso_duration(dur: &str) -> Option<i32> {
 
 fn extract_year_from_ld(v: &serde_json::Value) -> Option<i32> {
     match v {
-        serde_json::Value::Number(n) => n
-            .as_i64()
-            .map(|y| y as i32)
-            .filter(|&y| y >= 1900 && y <= 2039),
+        serde_json::Value::Number(n) => n.as_i64().map(|y| y as i32),
         serde_json::Value::String(s) => s.chars().take(4).collect::<String>().parse::<i32>().ok(),
         _ => None,
     }
