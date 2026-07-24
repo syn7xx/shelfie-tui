@@ -6,16 +6,27 @@ mod provider;
 mod tui;
 
 use crossterm::{
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
     ExecutableCommand,
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ratatui::backend::CrosstermBackend;
 use std::io::stdout;
 
+use clap::Parser;
+
+#[derive(clap::Parser)]
+struct Args {
+    /// Path to SQLite database file
+    #[arg(long, default_value = "shelfie.db")]
+    db: String,
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args = Args::parse();
+
     // Tokio runtime for async DB operations (runs on its own thread pool)
     let rt = tokio::runtime::Runtime::new()?;
-    let db = rt.block_on(db::init("shelfie.db"))?;
+    let db = rt.block_on(db::init(&args.db))?;
 
     // Terminal setup
     enable_raw_mode()?;

@@ -16,13 +16,31 @@ cargo build --release
 ./target/release/shelfie-tui
 ```
 
-Требования: **Rust >= 1.80**. Установка через [rustup](https://rustup.rs).
+Требования: **Rust >= 1.85**. Установка через [rustup](https://rustup.rs).
+
+### Флаг `--db`
+
+```bash
+# своя БД
+cargo run -- --db my_library.db
+
+# по умолчанию shelfie.db
+cargo run
+```
 
 ## Управление
 
 | Клавиша   | Действие |
 |-----------|----------|
 | `q`/`Esc` | Выход    |
+
+## Тестирование
+
+```bash
+# интеграционные тесты (используют termwright — PTY-based, аналог Playwright)
+cargo build
+cargo test --test integration -- --test-threads=1
+```
 
 ## Разработка
 

@@ -57,10 +57,13 @@ pub fn build_content(
             )),
         ));
     }
-    if let Some(ref gen) = d.cd_genres {
+    if let Some(ref r#gen) = d.cd_genres {
         lines.push((
             Constraint::Length(1),
-            Line::from(Span::styled(format!("Жанры: {}", gen), theme.muted_style())),
+            Line::from(Span::styled(
+                format!("Жанры: {}", r#gen),
+                theme.muted_style(),
+            )),
         ));
     }
 
