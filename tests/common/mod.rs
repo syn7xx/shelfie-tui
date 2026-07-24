@@ -1,29 +1,136 @@
-use std::path::PathBuf;
+// Shared helpers used by multiple test crates — each crate uses a subset.
+#![allow(dead_code)]
 
-/// Returns the path to the compiled shelfie-tui binary.
-///
-/// Set `SHELFIE_BIN` env var to override, or ensure `cargo build` was run first.
-pub fn shelfie_bin() -> String {
-    if let Ok(bin) = std::env::var("SHELFIE_BIN") {
-        return bin;
-    }
-    let profile = if cfg!(debug_assertions) {
-        "debug"
-    } else {
-        "release"
-    };
-    let manifest = env!("CARGO_MANIFEST_DIR");
-    PathBuf::from(manifest)
-        .join("target")
-        .join(profile)
-        .join("shelfie-tui")
-        .to_string_lossy()
-        .to_string()
+use ratatui::{Terminal, backend::TestBackend, buffer::Buffer, layout::Position};
+use shelfie_tui::tui::state::{AddResult, DetailData, ListItem};
+
+pub const W: u16 = 120;
+pub const H: u16 = 40;
+
+/// Render a closure to a TestBackend buffer and return the text representation.
+pub fn draw<F>(render: F) -> String
+where
+    F: FnOnce(&mut ratatui::Frame),
+{
+    let backend = TestBackend::new(W, H);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal.draw(render).unwrap();
+    buffer_to_text(terminal.backend().buffer(), W, H)
 }
 
-/// Create a temporary directory with a unique DB path for isolated tests.
-pub fn temp_db_dir() -> (tempfile::TempDir, String) {
-    let dir = tempfile::TempDir::new().expect("failed to create temp dir");
-    let db_path = dir.path().join("test.db").to_string_lossy().to_string();
-    (dir, db_path)
+/// Convert a ratatui Buffer to a plain text string for assertions.
+/// Trims trailing whitespace from each line.
+pub fn buffer_to_text(buffer: &Buffer, width: u16, height: u16) -> String {
+    let mut lines = Vec::new();
+    for y in 0..height {
+        let mut line = String::new();
+        for x in 0..width {
+            if let Some(cell) = buffer.cell(Position::new(x, y)) {
+                line.push_str(cell.symbol());
+            }
+        }
+        lines.push(line.trim_end().to_string());
+    }
+    lines.join("\n")
+}
+
+// ── Test data constructors ──
+
+pub fn make_theme() -> shelfie_tui::tui::theme::Theme {
+    shelfie_tui::tui::theme::Theme::default()
+}
+
+pub fn make_movie_items() -> Vec<ListItem> {
+    vec![
+        ListItem {
+            id: "movie-1".into(),
+            title: "Начало".into(),
+            year: Some(2010),
+            status: "done".into(),
+            rating: Some(9),
+            edition: Some("Blu-ray".into()),
+            artist: None,
+            album_type: None,
+        },
+        ListItem {
+            id: "movie-2".into(),
+            title: "Матрица".into(),
+            year: Some(1999),
+            status: "in_progress".into(),
+            rating: None,
+            edition: Some("4K UHD".into()),
+            artist: None,
+            album_type: None,
+        },
+    ]
+}
+
+pub fn make_cd_items() -> Vec<ListItem> {
+    vec![ListItem {
+        id: "cd-1".into(),
+        title: "Random Access Memories".into(),
+        year: Some(2013),
+        status: "planned".into(),
+        rating: Some(8),
+        edition: None,
+        artist: Some("Daft Punk".into()),
+        album_type: Some("LP".into()),
+    }]
+}
+
+pub fn make_movie_detail() -> DetailData {
+    DetailData {
+        title: "Начало".into(),
+        year: Some(2010),
+        status: "done".into(),
+        rating: Some(9),
+        description: Some("Кобб — талантливый вор, лучший в опасном искусстве экстракции.".into()),
+        runtime: Some(148),
+        countries: "США, Великобритания".into(),
+        genres: "фантастика, боевик".into(),
+        director: Some("Кристофер Нолан".into()),
+        edition: Some("Blu-ray".into()),
+        item_type: "movie".into(),
+        cd_artist: None,
+        cd_album_type: None,
+        cd_label: None,
+        cd_format: None,
+        cd_genres: None,
+    }
+}
+
+pub fn make_cd_detail() -> DetailData {
+    DetailData {
+        title: "Random Access Memories".into(),
+        year: Some(2013),
+        status: "done".into(),
+        rating: Some(8),
+        description: Some("Четвертый студийный альбом французского дуэта Daft Punk.".into()),
+        runtime: None,
+        countries: String::new(),
+        genres: String::new(),
+        director: None,
+        edition: None,
+        item_type: "cd".into(),
+        cd_artist: Some("Daft Punk".into()),
+        cd_album_type: Some("LP".into()),
+        cd_label: Some("Columbia".into()),
+        cd_format: Some("CD".into()),
+        cd_genres: Some("electronic, disco, funk".into()),
+    }
+}
+
+pub fn make_add_results() -> Vec<AddResult> {
+    vec![
+        AddResult {
+            title: "Начало".into(),
+            year: Some(2010),
+            url: "https://film.ru/1".into(),
+        },
+        AddResult {
+            title: "Начало времён".into(),
+            year: Some(2009),
+            url: "https://film.ru/2".into(),
+        },
+    ]
 }

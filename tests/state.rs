@@ -1,0 +1,136 @@
+mod common;
+
+use shelfie_tui::tui::{
+    state::{self, ActiveScreen, UiState},
+    theme::ThemeName,
+};
+
+// ═══════════════════════════════════════════════════════════════════
+// latin_key — Cyrillic → Latin mapping
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_latin_key_lowercase() {
+    assert_eq!(state::latin_key('й'), Some('q'));
+    assert_eq!(state::latin_key('ф'), Some('a'));
+    assert_eq!(state::latin_key('ы'), Some('s'));
+    assert_eq!(state::latin_key('в'), Some('d'));
+    assert_eq!(state::latin_key('к'), Some('r'));
+    assert_eq!(state::latin_key('р'), Some('h'));
+    assert_eq!(state::latin_key('о'), Some('j'));
+    assert_eq!(state::latin_key('л'), Some('k'));
+    assert_eq!(state::latin_key('д'), Some('l'));
+    assert_eq!(state::latin_key('я'), Some('z'));
+    assert_eq!(state::latin_key('ч'), Some('x'));
+    assert_eq!(state::latin_key('с'), Some('c'));
+    assert_eq!(state::latin_key('м'), Some('v'));
+    assert_eq!(state::latin_key('и'), Some('b'));
+    assert_eq!(state::latin_key('т'), Some('n'));
+    assert_eq!(state::latin_key('ь'), Some('m'));
+    assert_eq!(state::latin_key('ц'), Some('w'));
+    assert_eq!(state::latin_key('у'), Some('e'));
+    assert_eq!(state::latin_key('е'), Some('t'));
+    assert_eq!(state::latin_key('н'), Some('y'));
+    assert_eq!(state::latin_key('г'), Some('u'));
+    assert_eq!(state::latin_key('ш'), Some('i'));
+    assert_eq!(state::latin_key('щ'), Some('o'));
+    assert_eq!(state::latin_key('з'), Some('p'));
+    assert_eq!(state::latin_key('п'), Some('g'));
+}
+
+#[test]
+fn test_latin_key_uppercase() {
+    assert_eq!(state::latin_key('Й'), Some('Q'));
+    assert_eq!(state::latin_key('Ф'), Some('A'));
+    assert_eq!(state::latin_key('Р'), Some('H'));
+}
+
+#[test]
+fn test_latin_key_non_cyrillic() {
+    assert_eq!(state::latin_key('q'), None);
+    assert_eq!(state::latin_key('a'), None);
+    assert_eq!(state::latin_key('1'), None);
+    assert_eq!(state::latin_key('?'), None);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// status_label
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_status_label() {
+    assert_eq!(state::status_label("planned"), "план");
+    assert_eq!(state::status_label("in_progress"), "смотрю");
+    assert_eq!(state::status_label("done"), "готово");
+    assert_eq!(state::status_label("dropped"), "брошено");
+    assert_eq!(state::status_label("unknown"), "unknown");
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ThemeName
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_theme_next_cycles() {
+    let t = ThemeName::TokyoNight;
+    assert_eq!(t.next(), ThemeName::Catppuccin);
+    assert_eq!(t.next().next(), ThemeName::Dracula);
+    assert_eq!(t.next().next().next(), ThemeName::TokyoNight);
+}
+
+#[test]
+fn test_theme_from_str() {
+    assert_eq!(ThemeName::from_str("tokyo-night"), ThemeName::TokyoNight);
+    assert_eq!(ThemeName::from_str("catppuccin"), ThemeName::Catppuccin);
+    assert_eq!(ThemeName::from_str("dracula"), ThemeName::Dracula);
+    assert_eq!(ThemeName::from_str("unknown"), ThemeName::TokyoNight);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Tab names & item types
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_tab_names() {
+    assert_eq!(state::TAB_NAMES[0], "Фильмы");
+    assert_eq!(state::TAB_NAMES[1], "Книги");
+    assert_eq!(state::TAB_NAMES[2], "Игры");
+    assert_eq!(state::TAB_NAMES[3], "Музыка");
+}
+
+#[test]
+fn test_item_types_match_tabs() {
+    assert_eq!(state::ITEM_TYPES[0], "movie");
+    assert_eq!(state::ITEM_TYPES[1], "book");
+    assert_eq!(state::ITEM_TYPES[2], "game");
+    assert_eq!(state::ITEM_TYPES[3], "cd");
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Status filters & UiState defaults
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_status_filters_and_labels() {
+    assert_eq!(
+        state::STATUS_FILTERS,
+        ["all", "planned", "in_progress", "done", "dropped"]
+    );
+    assert_eq!(
+        state::STATUS_FILTER_LABELS,
+        ["все", "план", "смотрю", "готово", "брошено"]
+    );
+}
+
+#[test]
+fn test_ui_state_default() {
+    let s = UiState::default();
+    assert_eq!(s.active_tab, 0);
+    assert_eq!(s.status_filter, "all");
+    assert_eq!(s.selected, 0);
+    assert!(matches!(s.screen, ActiveScreen::Library));
+    assert!(s.add_results.is_empty());
+    assert!(s.add_query.is_empty());
+    assert!(!s.search_active);
+    assert!(s.detail_id.is_empty());
+}
