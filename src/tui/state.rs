@@ -26,6 +26,7 @@ pub enum ActiveScreen {
     Library,
     AddItem,
     Detail,
+    Help,
 }
 
 #[derive(Debug, Clone)]

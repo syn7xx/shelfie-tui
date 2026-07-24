@@ -7,7 +7,7 @@ use crate::db::{
     models::{CdDetails, MovieDetails},
 };
 use crate::provider;
-use crate::tui::screens::{add_item, detail, library};
+use crate::tui::screens::{add_item, detail, help, library};
 use crate::tui::state::{
     latin_key, ActiveScreen, AddResult, DetailData, ListItem, UiState, ITEM_TYPES, STATUS_FILTERS,
 };
@@ -122,6 +122,7 @@ impl AppState {
             ActiveScreen::Detail => {
                 detail::render(f, &self.ui, self.detail_data.as_ref(), &self.theme, area);
             }
+            ActiveScreen::Help => help::render(f, &self.theme, area),
         }
     }
 
@@ -154,6 +155,7 @@ impl AppState {
             ActiveScreen::Library => self.input_library(code),
             ActiveScreen::AddItem => self.input_add(code),
             ActiveScreen::Detail => self.input_detail(code),
+            ActiveScreen::Help => self.input_help(code),
         }
         Ok(())
     }
@@ -203,6 +205,9 @@ impl AppState {
             KeyCode::PageDown => self.move_down(10),
             KeyCode::PageUp => self.move_up(10),
             KeyCode::Char('/') => self.ui.search_active = true,
+            KeyCode::Char('h') | KeyCode::Char('?') => {
+                self.ui.screen = ActiveScreen::Help;
+            }
             KeyCode::Char('f') => self.cycle_filter(),
             KeyCode::Char('F') => {
                 self.ui.status_filter = "all".into();
@@ -585,6 +590,11 @@ impl AppState {
             }
             _ => {}
         }
+    }
+
+    fn input_help(&mut self, _code: KeyCode) {
+        self.ui.screen = ActiveScreen::Library;
+        self.needs_load = true;
     }
 
     fn load_detail_data(&mut self, id: &str) {
