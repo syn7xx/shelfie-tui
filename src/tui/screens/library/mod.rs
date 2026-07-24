@@ -128,10 +128,12 @@ fn render_status_bar(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) 
         let filter_label = STATUS_FILTER_LABELS[filter_idx];
 
         if state.active_tab == 3 {
-            format!(" q:выход  /:поиск  a:добавить   ║   1-4:вкладки  j/k:нав  Enter:детали")
+            format!(
+                " q:выход  /:поиск  a:добавить  ?:справка   ║   1-4:вкладки  j/k:нав  Enter:детали"
+            )
         } else {
             format!(
-                " q:выход  f:фильтр({})  /:поиск  a:добавить   ║   1-4:вкладки  j/k:нав  Enter:детали",
+                " q:выход  f:фильтр({})  /:поиск  a:добавить  ?:справка   ║   1-4:вкладки  j/k:нав  Enter:детали",
                 filter_label
             )
         }

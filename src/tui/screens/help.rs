@@ -2,41 +2,37 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::Style,
     text::{Line, Span},
-    widgets::Paragraph,
+    widgets::{Block, BorderType, Borders, Paragraph},
     Frame,
 };
 
-use crate::tui::components;
 use crate::tui::theme::Theme;
 
 pub fn render(f: &mut Frame, theme: &Theme, area: Rect) {
-    let inner = components::render_modal_frame(f, area, " ? Справка ", theme);
-
-    // Split: title + sections + hint
-    let content = vec![
+    let content: Vec<(&str, &[(&str, &str)])> = vec![
         (
-            "",
-            vec![
+            "Навигация",
+            &[
                 ("j / ↓", "вниз"),
                 ("k / ↑", "вверх"),
                 ("PgUp / PgDn", "страницами"),
                 ("Home / End", "начало / конец"),
-                ("1 – 4", "вкладки (фильмы/книги/игры/музыка)"),
+                ("1 – 4", "вкладки: фильмы, книги, игры, музыка"),
             ],
         ),
         (
             "Действия",
-            vec![
+            &[
                 ("a", "добавить"),
-                ("d", "удалить (с подтверждением)"),
-                ("s", "статус (план → смотрю → готово → брошено)"),
+                ("d", "удалить"),
+                ("s", "статус: план → смотрю → готово → брошено"),
                 ("r", "рейтинг 1–10"),
                 ("Enter", "детальный просмотр / подтвердить"),
             ],
         ),
         (
             "Поиск и фильтр",
-            vec![
+            &[
                 ("/", "поиск по названию"),
                 ("f", "фильтр по статусу"),
                 ("F", "сброс фильтров"),
@@ -44,49 +40,56 @@ pub fn render(f: &mut Frame, theme: &Theme, area: Rect) {
         ),
         (
             "Система",
-            vec![
-                ("t", "сменить тему (Tokyo Night / Catppuccin / Dracula)"),
+            &[
+                ("t", "тема: Tokyo Night / Catppuccin / Dracula"),
                 ("q / Esc", "выход / назад"),
-                ("? / h", "справка"),
             ],
         ),
     ];
 
-    let mut constraints: Vec<Constraint> = Vec::new();
+    // Build lines and count total height
     let mut lines: Vec<Line> = Vec::new();
-
     for (section, keys) in &content {
-        // Section header
-        if !section.is_empty() {
-            constraints.push(Constraint::Length(1));
-            lines.push(Line::from(Span::styled(
-                format!("── {} ──", section),
-                Style::default()
-                    .fg(theme.fg)
-                    .add_modifier(ratatui::style::Modifier::BOLD),
-            )));
-        }
-
-        for (key, desc) in keys {
-            constraints.push(Constraint::Length(1));
+        lines.push(Line::from(Span::styled(
+            format!(" {} ", section),
+            Style::default()
+                .fg(theme.fg)
+                .add_modifier(ratatui::style::Modifier::BOLD),
+        )));
+        for (key, desc) in *keys {
             lines.push(Line::from(vec![
-                Span::styled(format!("  {:>12}  ", key), Style::default().fg(theme.fg)),
+                Span::styled(
+                    format!("  {:<20}", key),
+                    Style::default().fg(theme.accent_for_tab(0)),
+                ),
                 Span::styled(*desc, theme.muted_style()),
             ]));
         }
-
-        // Blank line between sections
-        constraints.push(Constraint::Length(1));
         lines.push(Line::from(""));
     }
-
-    // Dismiss hint
-    constraints.push(Constraint::Length(1));
+    // Footer
     lines.push(Line::from(Span::styled(
-        "  Нажмите любую клавишу чтобы закрыть",
+        "  Esc — закрыть",
         theme.muted_style(),
     )));
 
+    // Calculate modal size: need 2 (border) + lines
+    let h = (lines.len() as u16 + 2).min(area.height);
+    let w = 60u16.min(area.width);
+    let x = (area.width.saturating_sub(w)) / 2;
+    let y = (area.height.saturating_sub(h)) / 2;
+    let modal_area = Rect::new(area.x + x, area.y + y, w, h);
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(theme.border_style())
+        .title(" ? Справка ")
+        .title_style(theme.header_style());
+    f.render_widget(&block, modal_area);
+    let inner = block.inner(modal_area);
+
+    let constraints: Vec<Constraint> = lines.iter().map(|_| Constraint::Length(1)).collect();
     let chunks = Layout::default().constraints(constraints).split(inner);
 
     for (i, line) in lines.iter().enumerate() {
