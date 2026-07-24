@@ -11,7 +11,7 @@
 | Игры    | IGDB / Mobygames        | PC, PlayStation, Xbox, Nintendo              |
 | Музыка  | Deezer API / MusicBrainz| CD, Digipak, Vinyl, Cassette, Digital        |
 
-**Возможности**: CRUD, парсинг метаданных, парсинг по URL, ручное добавление, фильтрация/поиск, статусы (planned/in_progress/done/dropped), рейтинг 1–10, локальный SQLite, мультиязычность RU/EN, экспорт JSON/CSV.
+**Возможности**: CRUD, парсинг метаданных, парсинг по URL, ручное добавление, фильтрация/поиск, статусы (planned/in_progress/done/dropped) — только для фильмов/книг/игр, рейтинг 1–10, локальный SQLite, мультиязычность RU/EN, экспорт JSON/CSV, конфигурируемые темы.
 
 **Не в скоупе**: клиент-сервер, облако, GUI.
 
@@ -40,12 +40,19 @@ shelfie-tui/
 │   ├── main.rs
 │   ├── app.rs               # AppState + event-loop
 │   ├── error.rs
+│   ├── config.rs            # Конфигурация приложения (тема, настройки)
 │   ├── db/                  # models.rs, queries.rs
 │   ├── provider/            # film_ru, deezer, open_library, igdb, musicbrainz
 │   ├── tui/
-│   │   ├── state.rs, theme.rs
-│   │   ├── components/      # list, input, modal, status_bar, tabs, search_bar, form
-│   │   └── screens/         # library, detail, add_item, add_manual, edit_item, settings, help
+│   │   ├── mod.rs
+│   │   ├── state.rs         # UiState, ListItem, DetailData, хоткеи
+│   │   ├── theme.rs         # Theme palette + style-хелперы
+│   │   ├── components/      # scrollbar, modal_frame
+│   │   └── screens/
+│   │       ├── mod.rs
+│   │       ├── library/     # mod.rs (оркестр), movie.rs, cd.rs
+│   │       ├── detail/      # mod.rs (оркестр), movie.rs, cd.rs, helpers.rs
+│   │       └── add_item.rs
 │   └── config.rs
 └── assets/i18n/             # ru.json, en.json
 ```
@@ -63,34 +70,38 @@ shelfie-tui/
 
 ---
 
-### Фаза 1: MVP (Фильмы + CD)
+### Фаза 1: MVP (Фильмы + Музыка)
 
-**1.1 БД**: свои модели (LibraryItem, MovieDetails, CdDetails, UserItem), sqlx-запросы CRUD, миграции, init при старте.
+**1.1 БД**: свои модели (LibraryItem, MovieDetails, CdDetails, UserItem), sqlx-запросы CRUD, миграции, init при старте. ✅
 
-**1.2 Парсеры**: `film_ru.rs` (film.ru скрейпинг), `deezer.rs` (Deezer API).
+**1.2 Парсеры**: `film_ru.rs` (film.ru скрейпинг), `deezer.rs` (Deezer API). ✅
 
-**1.3 Базовый UI**: таблица (название, год, статус, рейтинг), навигация ↑↓/PgUp/PgDn/Home/End, вкладки `1`–`4`, фильтр по статусу `f`, поиск `/`, статус-бар.
+**1.3 Визуальный дизайн**: тема Tokyo Night, emoji-иконки (🎬📖🎮🎵🔍💿⚠), скруглённые рамки, зебра-строки, скроллбар, модальные окна. ✅
 
-**1.4 Добавление**: экран `add_item` (поиск в провайдере → выбор → авто-заполнение), парсинг по URL, ручное добавление `add_manual`.
+**1.4 Таблица**: колонки зависят от вкладки — для фильмов: Название, Год, Статус, Издание, ★; для музыки: Название, Год, Артист, Тип, ★. ✅
 
-**1.5 Детальный просмотр**: экран `detail` (все поля), изменение статуса/рейтинга, удаление с подтверждением.
+**1.5 Добавление**: экран `add_item` (поиск → выбор → издание для фильмов), проверка дубликатов по названию+году, уведомление об ошибке. ✅
 
-**1.6 Тема**: тёмная схема (dracula/tokyo-night), цветовые акценты по типам, индикаторы статуса.
+**1.6 Детальный просмотр**: тип-специфичные экраны — фильмы: ● статус, ★ рейтинг, ⏱ хронометраж, 🎬 режиссёр; музыка: Лейбл, Формат, Жанры. ✅
+
+**1.7 Декомпозиция**: `library/{movie,cd}.rs` и `detail/{movie,cd}.rs` — разделение рендеринга по типам. ✅
+
+**1.8 Поддержка тем**: несколько встроенных тем (Tokyo Night, Catppuccin, Dracula), переключение в runtime через `t`. ✅
 
 ---
 
 ### Фаза 2: Alpha (Книги + Игры)
 
-**2.1 Книги**: миграция `book_details`, модель, парсер `open_library.rs`, форма добавления.
+**2.1 Книги**: миграция `book_details`, модель, парсер `open_library.rs`, форма добавления, свой `library/book.rs` + `detail/book.rs`.
 
-**2.2 Игры**: миграция `game_details`, модель, парсер `igdb.rs`, форма добавления.
+**2.2 Игры**: миграция `game_details`, модель, парсер `igdb.rs`, форма добавления, свой `library/game.rs` + `detail/game.rs`.
 
-**2.3 TUI**: 4 активные вкладки, фильтрация по формату, специфичные поля в detail.
+**2.3 TUI**: все 4 вкладки активны, фильтрация по формату, тип-специфичные поля в таблице и деталях.
 
 ---
 
 ### Фаза 3: Beta (UX)
-Мышь, модальное подтверждение удаления, тосты-уведомления, оффлайн-режим, `config.toml`, CLI-аргументы, tracing в файл, импорт/экспорт JSON, README, юнит-тесты.
+Мышь, тосты-уведомления (2 сек), оффлайн-режим, `config.toml`, CLI-аргументы, tracing в файл, импорт/экспорт JSON, README, юнит-тесты.
 
 ---
 
@@ -103,7 +114,7 @@ CI/CD (Linux/macOS/Windows), релизные билды, пакеты (.deb/.rp
 
 ```
 library_items  (id, item_type, title, original_title, year, description, created_at, updated_at)
-movie_details  (item_id, runtime_min, countries, genres, edition_type)
+movie_details  (item_id, runtime_min, countries, genres, edition_type, director)
 cd_details     (item_id, artist, album_type, label, catalog_number, cd_format, disc_count, genres, countries, deezer_id, rating, comment)
 book_details   (item_id, isbn, authors, publisher, pages, language, book_format)
 game_details   (item_id, platform, developer, publisher, genres, modes)
@@ -120,24 +131,22 @@ app_settings   (key, value)
 | `↑`/`↓`, `j`/`k` | Навигация                           |
 | `Enter`           | Детальный просмотр / подтвердить    |
 | `a`               | Добавить                            |
-| `e`               | Редактировать                       |
 | `d`               | Удалить (с подтверждением)          |
-| `s`               | Изменить статус                     |
+| `s`               | Изменить статус (не для музыки)     |
 | `r`               | Изменить рейтинг                    |
 | `/`               | Поиск                               |
-| `f`               | Фильтр по статусу                   |
+| `f`               | Фильтр по статусу (не для музыки)   |
 | `F`               | Сброс фильтров                      |
-| `Tab`/`Shift+Tab` | Переключение фокуса                 |
+| `t`               | Сменить тему (Tokyo Night → Catppuccin → Dracula) |
 | `PgUp`/`PgDn`     | Скролл страницами                   |
 | `Home`/`End`      | Начало / конец списка               |
-| `h`/`?`           | Помощь                              |
 
 ## 7. Статус
 
 - [x] Репозиторий
 - [x] План
 - [x] Фаза 0: Scaffold
-- [x] Фаза 1: MVP
+- [x] Фаза 1: MVP (фильмы + музыка, Tokyo Night, декомпозиция, темы)
 - [ ] Фаза 2: Alpha
 - [ ] Фаза 3: Beta
 - [ ] Фаза 4: Release

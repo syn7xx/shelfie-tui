@@ -11,7 +11,7 @@ use crate::tui::screens::{add_item, detail, library};
 use crate::tui::state::{
     latin_key, ActiveScreen, AddResult, DetailData, ListItem, UiState, ITEM_TYPES, STATUS_FILTERS,
 };
-use crate::tui::theme::Theme;
+use crate::tui::theme::{Theme, ThemeName};
 
 pub struct AppState {
     pub running: bool,
@@ -21,11 +21,21 @@ pub struct AppState {
     pub items: Vec<ListItem>,
     pub needs_load: bool,
     pub theme: Theme,
+    pub theme_name: ThemeName,
     pub detail_data: Option<DetailData>,
 }
 
 impl AppState {
     pub fn new(db: sqlx::SqlitePool, rt: tokio::runtime::Runtime) -> Self {
+        let db_clone = db.clone();
+        let theme_name = rt
+            .block_on(async move { db::queries::get_setting(&db_clone, "theme").await })
+            .ok()
+            .flatten()
+            .map(|s| ThemeName::from_str(&s))
+            .unwrap_or(ThemeName::TokyoNight);
+        let theme = Theme::from_name(theme_name);
+
         Self {
             running: true,
             db,
@@ -33,7 +43,8 @@ impl AppState {
             ui: UiState::default(),
             items: Vec::new(),
             needs_load: true,
-            theme: Theme::default(),
+            theme,
+            theme_name,
             detail_data: None,
         }
     }
@@ -196,6 +207,15 @@ impl AppState {
             KeyCode::Char('F') => {
                 self.ui.status_filter = "all".into();
                 self.needs_load = true;
+            }
+            KeyCode::Char('t') => {
+                self.theme_name = self.theme_name.next();
+                self.theme = Theme::from_name(self.theme_name);
+                let name = self.theme_name.as_str().to_string();
+                let db = self.db.clone();
+                let _ = self
+                    .rt
+                    .block_on(async move { db::queries::set_setting(&db, "theme", &name).await });
             }
             KeyCode::Char('a') => {
                 self.ui.add_query.clear();

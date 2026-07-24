@@ -299,3 +299,21 @@ pub async fn delete_item(pool: &SqlitePool, id: &str) -> Result<(), sqlx::Error>
         .await?;
     Ok(())
 }
+
+// ---- Settings ----
+
+pub async fn get_setting(pool: &SqlitePool, key: &str) -> Result<Option<String>, sqlx::Error> {
+    sqlx::query_scalar::<_, String>("SELECT value FROM app_settings WHERE key = ?1")
+        .bind(key)
+        .fetch_optional(pool)
+        .await
+}
+
+pub async fn set_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?1, ?2)")
+        .bind(key)
+        .bind(value)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
