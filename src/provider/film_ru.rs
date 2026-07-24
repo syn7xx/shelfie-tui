@@ -27,67 +27,49 @@ pub async fn search(query: &str) -> Result<Vec<SearchResult>, AppError> {
 }
 
 fn parse_search_html(html: &str) -> Vec<SearchResult> {
-    let needle = r#"href="/movies/"#;
-    let mut results = Vec::new();
-    let mut seen = std::collections::HashSet::new();
-    let mut pos = 0usize;
+    use scraper::{Html, Selector};
 
-    while let Some(i) = html[pos..].find(needle) {
-        let link_start = pos + i;
-        let abs = link_start + "href=\"/movies/".len();
-        let tail = html.get(abs..).unwrap_or("");
-        let Some(end) = tail.find('"') else { break };
-        let slug = tail[..end].to_string();
-        pos = abs + end;
-        if !html.is_char_boundary(pos) {
-            pos = next_char_boundary(html, pos);
-        }
+    let doc = Html::parse_document(html);
+    let link_sel = Selector::parse("div#movies_list a[href]").unwrap();
+    let strong_sel = Selector::parse("strong").unwrap();
+    let span_sel = Selector::parse("span").unwrap();
 
-        if slug.is_empty() || seen.contains(&slug) {
-            continue;
-        }
-        seen.insert(slug.clone());
+    doc.select(&link_sel)
+        .filter_map(|a| {
+            let href = a.value().attr("href")?;
+            let slug = href.strip_prefix("/movies/")?;
 
-        let tag_snippet = html
-            .get(link_start..link_start.saturating_add(2000))
-            .unwrap_or("");
-        let title = tag_snippet
-            .find("title=\"")
-            .and_then(|t| tag_snippet.get(t + 7..))
-            .and_then(|s| s.find('"').map(|e| &s[..e]))
-            .map(|t| t.trim_end_matches('.').trim().to_string())
-            .unwrap_or_else(|| slug.replace('-', " "));
+            let title = a
+                .value()
+                .attr("title")
+                .map(|t| t.trim_end_matches('.').trim().to_string())
+                .or_else(|| {
+                    // Название из атрибута title всегда точнее, strong — запасной
+                    a.select(&strong_sel)
+                        .next()
+                        .map(|el| el.text().collect::<String>().trim().to_string())
+                })?;
 
-        let year = extract_year_near_link(tag_snippet);
+            let spans: Vec<String> = a
+                .select(&span_sel)
+                .map(|s| s.text().collect::<String>().trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
 
-        results.push(SearchResult {
-            title,
-            year,
-            url: format!("{}/movies/{}", BASE_URL, slug),
-        });
-    }
-    results
-}
+            // Последний span выглядит как "1999, драма, США" или "2014, Тайвань"
+            let year = spans
+                .last()
+                .and_then(|s| s.split(',').next())
+                .and_then(|y| y.trim().parse::<i32>().ok())
+                .filter(|&y| (1900..=2039).contains(&y));
 
-fn extract_year_near_link(snippet: &str) -> Option<i32> {
-    let mut pos = 0;
-    while let Some(rel) = snippet[pos..].find("<span>") {
-        let start = pos + rel + 6;
-        let after = snippet.get(start..).unwrap_or("");
-        let digits: String = after.chars().take_while(|c| c.is_ascii_digit()).collect();
-        if digits.len() == 4 {
-            if let Ok(y) = digits.parse::<i32>() {
-                if (1900..=2039).contains(&y) {
-                    return Some(y);
-                }
-            }
-        }
-        pos = start.saturating_add(1);
-        if !snippet.is_char_boundary(pos) {
-            pos = next_char_boundary(snippet, pos);
-        }
-    }
-    None
+            Some(SearchResult {
+                title,
+                year,
+                url: format!("{}/movies/{}", BASE_URL, slug),
+            })
+        })
+        .collect()
 }
 
 // ---- Detail (JSON-LD) ----
@@ -299,7 +281,10 @@ fn parse_iso_duration(dur: &str) -> Option<i32> {
 
 fn extract_year_from_ld(v: &serde_json::Value) -> Option<i32> {
     match v {
-        serde_json::Value::Number(n) => n.as_i64().map(|y| y as i32).filter(|&y| y >= 1900 && y <= 2039),
+        serde_json::Value::Number(n) => n
+            .as_i64()
+            .map(|y| y as i32)
+            .filter(|&y| y >= 1900 && y <= 2039),
         serde_json::Value::String(s) => s.chars().take(4).collect::<String>().parse::<i32>().ok(),
         _ => None,
     }
@@ -307,7 +292,8 @@ fn extract_year_from_ld(v: &serde_json::Value) -> Option<i32> {
 
 fn extract_director_from_ld(v: &serde_json::Value) -> Option<String> {
     match v {
-        serde_json::Value::Array(arr) => arr.first()
+        serde_json::Value::Array(arr) => arr
+            .first()
             .and_then(|d| d.get("name"))
             .and_then(|n| n.as_str())
             .map(String::from),
