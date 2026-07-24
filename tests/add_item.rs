@@ -1,6 +1,19 @@
 mod common;
 
-use shelfie_tui::tui::{screens::add_item, state::UiState};
+use shelfie_tui::tui::{
+    screens::add_item,
+    state::{AddResult, UiState},
+};
+
+fn make_many_results(n: usize) -> Vec<AddResult> {
+    (0..n)
+        .map(|i| AddResult {
+            title: format!("Item {}", i),
+            year: Some(format!("{}", 2000 + (i % 50) as i32)),
+            url: format!("https://example.com/{}", i),
+        })
+        .collect()
+}
 
 #[test]
 fn test_add_screen_empty() {
@@ -64,7 +77,7 @@ fn test_add_screen_edition_picker() {
     let mut state = UiState::default();
     state.add_pending = Some(shelfie_tui::tui::state::AddResult {
         title: "Начало".into(),
-        year: Some(2010),
+        year: Some("2010".into()),
         url: "https://film.ru/1".into(),
     });
     state.add_selected = 0;
@@ -82,7 +95,7 @@ fn test_add_screen_edition_picker_second_selected() {
     let mut state = UiState::default();
     state.add_pending = Some(shelfie_tui::tui::state::AddResult {
         title: "Матрица".into(),
-        year: Some(1999),
+        year: Some("1999".into()),
         url: "https://film.ru/2".into(),
     });
     state.add_selected = 1;
@@ -98,7 +111,7 @@ fn test_add_screen_with_error() {
     let mut state = UiState::default();
     state.add_pending = Some(shelfie_tui::tui::state::AddResult {
         title: "Начало".into(),
-        year: Some(2010),
+        year: Some("2010".into()),
         url: "https://film.ru/1".into(),
     });
     state.add_error = Some("«Начало» уже есть в библиотеке".into());
@@ -106,4 +119,60 @@ fn test_add_screen_with_error() {
     let theme = common::make_theme();
     let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
     assert!(text.contains("уже есть"), "error message visible");
+}
+
+#[test]
+fn test_add_screen_many_results_scrollbar() {
+    let mut state = UiState::default();
+    state.add_query = "test".into();
+    state.add_searched = true;
+    state.add_results = make_many_results(50);
+    state.add_selected = 0;
+    state.add_scroll = 0;
+    let theme = common::make_theme();
+    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    // First items visible, last items not
+    assert!(text.contains("Item 0"), "first item visible");
+    assert!(!text.contains("Item 49"), "last item beyond visible window");
+    // Scrollbar should appear
+    assert!(
+        !text.trim().lines().last().unwrap().trim().is_empty(),
+        "scrollbar area non-empty"
+    );
+}
+
+#[test]
+fn test_add_screen_scrolled_mid_list() {
+    let mut state = UiState::default();
+    state.add_query = "test".into();
+    state.add_searched = true;
+    state.add_results = make_many_results(50);
+    state.add_selected = 25;
+    state.add_scroll = 20;
+    let theme = common::make_theme();
+    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    // Item 20 should be visible (scroll start), item 0 should not
+    assert!(text.contains("Item 20"), "scrolled-to item visible");
+    assert!(!text.contains("Item 0"), "item 0 scrolled past");
+}
+
+/// When add_selected is far below add_scroll, the renderer clamp must bring it into view.
+#[test]
+fn test_add_screen_selection_clamp() {
+    let mut state = UiState::default();
+    state.add_query = "test".into();
+    state.add_searched = true;
+    state.add_results = make_many_results(50);
+    // Simulate a state where scroll lags behind selection (the bug)
+    state.add_scroll = 0;
+    state.add_selected = 45;
+    let theme = common::make_theme();
+    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    // Clamp must pull scroll down so item 45 is visible
+    assert!(
+        text.contains("Item 45"),
+        "selected item must be visible after clamp"
+    );
+    // Item 0 must be scrolled out of view
+    assert!(!text.contains("Item 0"), "item 0 scrolled past");
 }

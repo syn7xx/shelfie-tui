@@ -60,7 +60,7 @@ fn parse_search_html(html: &str) -> Vec<SearchResult> {
             let year = spans
                 .last()
                 .and_then(|s| s.split(',').next())
-                .and_then(|y| y.trim().parse::<i32>().ok());
+                .map(|y| y.trim().to_string());
 
             Some(SearchResult {
                 title,
@@ -250,11 +250,7 @@ fn flatten_genres(v: &serde_json::Value) -> Option<Vec<String>> {
                 })
                 .map(String::from)
                 .collect();
-            if parts.is_empty() {
-                None
-            } else {
-                Some(parts)
-            }
+            if parts.is_empty() { None } else { Some(parts) }
         }
         _ => None,
     }
@@ -271,11 +267,7 @@ fn parse_iso_duration(dur: &str) -> Option<i32> {
     if let Some(m) = rest.find('M') {
         total += rest[..m].parse::<i32>().ok()?;
     }
-    if total > 0 {
-        Some(total)
-    } else {
-        None
-    }
+    if total > 0 { Some(total) } else { None }
 }
 
 fn extract_year_from_ld(v: &serde_json::Value) -> Option<i32> {

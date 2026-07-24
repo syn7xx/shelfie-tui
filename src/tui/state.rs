@@ -11,6 +11,7 @@ pub struct UiState {
     pub add_cursor: usize,
     pub add_results: Vec<AddResult>,
     pub add_selected: usize,
+    pub add_scroll: usize,
     pub add_searching: bool,
     pub add_searched: bool,
     pub add_pending: Option<AddResult>,
@@ -32,7 +33,7 @@ pub enum ActiveScreen {
 #[derive(Debug, Clone)]
 pub struct AddResult {
     pub title: String,
-    pub year: Option<i32>,
+    pub year: Option<String>,
     pub url: String,
 }
 
@@ -82,6 +83,7 @@ impl Default for UiState {
             add_cursor: 0,
             add_results: Vec::new(),
             add_selected: 0,
+            add_scroll: 0,
             add_searching: false,
             add_searched: false,
             add_pending: None,

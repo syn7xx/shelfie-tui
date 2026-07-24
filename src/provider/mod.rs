@@ -4,7 +4,7 @@ pub mod film_ru;
 #[derive(Debug, Clone)]
 pub struct SearchResult {
     pub title: String,
-    pub year: Option<i32>,
+    pub year: Option<String>,
     pub url: String,
 }
 

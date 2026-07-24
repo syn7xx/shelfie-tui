@@ -124,12 +124,12 @@ pub fn make_add_results() -> Vec<AddResult> {
     vec![
         AddResult {
             title: "Начало".into(),
-            year: Some(2010),
+            year: Some("2010".into()),
             url: "https://film.ru/1".into(),
         },
         AddResult {
             title: "Начало времён".into(),
-            year: Some(2009),
+            year: Some("2009".into()),
             url: "https://film.ru/2".into(),
         },
     ]

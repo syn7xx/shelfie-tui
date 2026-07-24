@@ -1,10 +1,11 @@
+use crate::tui::components;
 use crate::tui::state::UiState;
 use crate::tui::theme::Theme;
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::Style,
     widgets::{Block, BorderType, Borders, List, ListItem as RListItem, Paragraph},
-    Frame,
 };
 
 const EDITIONS: [&str; 3] = ["DVD", "Blu-ray", "4K UHD"];
@@ -34,7 +35,7 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
             Paragraph::new(format!(
                 "Фильм: {} ({})",
                 pending.title,
-                pending.year.map_or("-".into(), |y| y.to_string())
+                pending.year.as_deref().unwrap_or("-")
             ))
             .style(theme.header_style()),
             chunks[0],
@@ -115,17 +116,32 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
             chunks[1],
         );
     } else if !state.add_results.is_empty() {
-        let items: Vec<RListItem> = state
-            .add_results
+        let total = state.add_results.len();
+        let visible_rows = (chunks[1].height as usize).saturating_sub(1);
+        let max_scroll = total.saturating_sub(visible_rows);
+        let mut scroll = state.add_scroll.min(max_scroll);
+        // Ensure add_selected is always in the visible window
+        if state.add_selected < scroll {
+            scroll = state.add_selected;
+        } else if state.add_selected >= scroll + visible_rows {
+            scroll = state
+                .add_selected
+                .saturating_sub(visible_rows.saturating_sub(1));
+        }
+        scroll = scroll.min(max_scroll);
+        let end = (scroll + visible_rows).min(total);
+
+        let items: Vec<RListItem> = state.add_results[scroll..end]
             .iter()
             .enumerate()
             .map(|(i, r)| {
-                let style = if i == state.add_selected {
+                let global = scroll + i;
+                let style = if global == state.add_selected {
                     Style::default().fg(theme.fg).bg(theme.selected_bg)
                 } else {
                     Style::default().fg(theme.fg)
                 };
-                let prefix = if i == state.add_selected {
+                let prefix = if global == state.add_selected {
                     "▐ "
                 } else {
                     "  "
@@ -134,12 +150,20 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
                     "{}{} ({})",
                     prefix,
                     r.title,
-                    r.year.map_or("-".into(), |y| y.to_string())
+                    r.year.as_deref().unwrap_or("-")
                 ))
                 .style(style)
             })
             .collect();
-        f.render_widget(List::new(items), chunks[1]);
+
+        let list_chunks = Layout::default()
+            .constraints([Constraint::Min(1), Constraint::Length(1)])
+            .split(chunks[1]);
+
+        f.render_widget(List::new(items), list_chunks[0]);
+        if total > visible_rows {
+            components::render_scrollbar(f, list_chunks[1], scroll, total, visible_rows, theme);
+        }
     }
 
     let hint = if let Some(ref err) = state.add_error {

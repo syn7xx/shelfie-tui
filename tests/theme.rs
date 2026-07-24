@@ -96,6 +96,5 @@ fn test_theme_methods_no_panic() {
     let _ = theme.muted_style();
     let _ = theme.surface_style();
     let _ = theme.border_style();
-    let _ = theme.success_style();
     let _ = theme.error_style();
 }

@@ -23,10 +23,11 @@ pub async fn search_albums(query: &str) -> Result<Vec<SearchResult>, AppError> {
                 .and_then(|v| v.as_str())
                 .unwrap_or("Unknown")
                 .to_string();
+            // Deezer search API lacks release_date; show record_type instead
             let year = album
-                .get("release_date")
+                .get("record_type")
                 .and_then(|v| v.as_str())
-                .and_then(|d| d.chars().take(4).collect::<String>().parse::<i32>().ok());
+                .map(|s| s.to_string());
             let url = format!("{}/album/{}", API_BASE, id);
 
             Some(SearchResult { title, year, url })

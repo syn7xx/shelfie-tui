@@ -9,7 +9,7 @@ use crate::db::{
 use crate::provider;
 use crate::tui::screens::{add_item, detail, help, library};
 use crate::tui::state::{
-    latin_key, ActiveScreen, AddResult, DetailData, ListItem, UiState, ITEM_TYPES, STATUS_FILTERS,
+    ActiveScreen, AddResult, DetailData, ITEM_TYPES, ListItem, STATUS_FILTERS, UiState, latin_key,
 };
 use crate::tui::theme::{Theme, ThemeName};
 
@@ -227,6 +227,7 @@ impl AppState {
                 self.ui.add_cursor = 0;
                 self.ui.add_results.clear();
                 self.ui.add_selected = 0;
+                self.ui.add_scroll = 0;
                 self.ui.add_searching = false;
                 self.ui.add_searched = false;
                 self.ui.screen = ActiveScreen::AddItem;
@@ -321,11 +322,17 @@ impl AppState {
             KeyCode::Up => {
                 if self.ui.add_selected > 0 {
                     self.ui.add_selected -= 1;
+                    if self.ui.add_selected < self.ui.add_scroll {
+                        self.ui.add_scroll = self.ui.add_selected;
+                    }
                 }
             }
             KeyCode::Down => {
                 if self.ui.add_selected + 1 < self.ui.add_results.len() {
                     self.ui.add_selected += 1;
+                    if self.ui.add_selected >= self.ui.add_scroll + 10 {
+                        self.ui.add_scroll = self.ui.add_selected.saturating_sub(9);
+                    }
                 }
             }
             KeyCode::Backspace => {
@@ -336,6 +343,7 @@ impl AppState {
                 }
                 self.ui.add_searched = false;
                 self.ui.add_results.clear();
+                self.ui.add_scroll = 0;
             }
             KeyCode::Left => {
                 self.ui.add_cursor =
@@ -351,6 +359,7 @@ impl AppState {
                 self.ui.add_cursor += c.len_utf8();
                 self.ui.add_searched = false;
                 self.ui.add_results.clear();
+                self.ui.add_scroll = 0;
             }
             _ => {}
         }
@@ -374,6 +383,7 @@ impl AppState {
         self.ui.add_searching = false;
         self.ui.add_searched = true;
         self.ui.add_selected = 0;
+        self.ui.add_scroll = 0;
 
         self.ui.add_results = results
             .map(|list| {
@@ -398,7 +408,10 @@ impl AppState {
 
                 let (title, year) = match &data {
                     Ok(data) => (data.title.clone(), data.year),
-                    Err(_) => (result.title.clone(), result.year),
+                    Err(_) => (
+                        result.title.clone(),
+                        result.year.as_deref().and_then(|s| s.parse().ok()),
+                    ),
                 };
 
                 let dup = self.rt.block_on(async {
@@ -436,7 +449,7 @@ impl AppState {
                                 &self.db,
                                 &result.title,
                                 None,
-                                result.year,
+                                result.year.as_deref().and_then(|s| s.parse().ok()),
                                 None,
                                 &MovieDetails {
                                     item_id: String::new(),
