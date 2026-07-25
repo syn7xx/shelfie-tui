@@ -52,3 +52,14 @@ pub struct CdDetails {
     pub rating: Option<i32>,
     pub comment: Option<String>,
 }
+
+#[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
+pub struct GameDetails {
+    pub item_id: String,
+    pub platform: Option<String>,
+    pub developer: Option<String>,
+    pub publisher: Option<String>,
+    pub genres: Option<String>,
+    pub modes: Option<String>,
+    pub cover_url: Option<String>,
+}
