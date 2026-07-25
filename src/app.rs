@@ -100,6 +100,7 @@ impl AppState {
                 edition: row.edition,
                 artist: row.cd_artist,
                 album_type: row.cd_album_type,
+                platform: None,
             })
             .collect();
 
@@ -657,6 +658,11 @@ impl AppState {
                 cd_label: cd.as_ref().and_then(|c| c.label.clone()),
                 cd_format: cd.as_ref().and_then(|c| c.cd_format.clone()),
                 cd_genres: cd.as_ref().and_then(|c| c.genres.clone()),
+                game_platform: None,
+                game_developer: None,
+                game_publisher: None,
+                game_modes: None,
+                cover_path: None,
             }
         });
     }

@@ -55,6 +55,12 @@ pub struct DetailData {
     pub cd_label: Option<String>,
     pub cd_format: Option<String>,
     pub cd_genres: Option<String>,
+    // Game-specific
+    pub game_platform: Option<String>,
+    pub game_developer: Option<String>,
+    pub game_publisher: Option<String>,
+    pub game_modes: Option<String>,
+    pub cover_path: Option<String>,
 }
 
 pub struct ListItem {
@@ -67,6 +73,8 @@ pub struct ListItem {
     // CD-specific
     pub artist: Option<String>,
     pub album_type: Option<String>,
+    // Game-specific
+    pub platform: Option<String>,
 }
 
 impl Default for UiState {
@@ -100,6 +108,17 @@ pub const TAB_NAMES: [&str; 4] = ["Фильмы", "Книги", "Игры", "М�
 pub const ITEM_TYPES: [&str; 4] = ["movie", "book", "game", "cd"];
 pub const STATUS_FILTERS: [&str; 5] = ["all", "planned", "in_progress", "done", "dropped"];
 pub const STATUS_FILTER_LABELS: [&str; 5] = ["все", "план", "смотрю", "готово", "брошено"];
+
+pub const PLATFORMS: [&str; 8] = [
+    "PlayStation 5",
+    "PlayStation 4",
+    "PlayStation 3",
+    "Xbox Series X|S",
+    "Xbox One",
+    "Xbox 360",
+    "Nintendo Switch",
+    "Nintendo 3DS",
+];
 
 pub fn status_label(status: &str) -> &str {
     match status {
