@@ -51,6 +51,7 @@ pub fn make_movie_items() -> Vec<ListItem> {
             edition: Some("Blu-ray".into()),
             artist: None,
             album_type: None,
+            platform: None,
         },
         ListItem {
             id: "movie-2".into(),
@@ -61,6 +62,7 @@ pub fn make_movie_items() -> Vec<ListItem> {
             edition: Some("4K UHD".into()),
             artist: None,
             album_type: None,
+            platform: None,
         },
     ]
 }
@@ -75,6 +77,7 @@ pub fn make_cd_items() -> Vec<ListItem> {
         edition: None,
         artist: Some("Daft Punk".into()),
         album_type: Some("LP".into()),
+        platform: None,
     }]
 }
 
@@ -96,6 +99,11 @@ pub fn make_movie_detail() -> DetailData {
         cd_label: None,
         cd_format: None,
         cd_genres: None,
+        game_platform: None,
+        game_developer: None,
+        game_publisher: None,
+        game_modes: None,
+        cover_path: None,
     }
 }
 
@@ -117,6 +125,11 @@ pub fn make_cd_detail() -> DetailData {
         cd_label: Some("Columbia".into()),
         cd_format: Some("CD".into()),
         cd_genres: Some("electronic, disco, funk".into()),
+        game_platform: None,
+        game_developer: None,
+        game_publisher: None,
+        game_modes: None,
+        cover_path: None,
     }
 }
 

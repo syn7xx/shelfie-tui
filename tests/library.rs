@@ -5,7 +5,6 @@ use shelfie_tui::tui::{
     state::{ListItem, UiState},
 };
 
-
 #[test]
 fn test_library_empty_movies() {
     let state = UiState::default();
@@ -160,6 +159,7 @@ fn test_library_many_items() {
             edition: Some("DVD".into()),
             artist: None,
             album_type: None,
+            platform: None,
         });
     }
     let state = UiState::default();
@@ -183,6 +183,7 @@ fn test_library_scrolled() {
             edition: None,
             artist: None,
             album_type: None,
+            platform: None,
         });
     }
     let mut state = UiState::default();

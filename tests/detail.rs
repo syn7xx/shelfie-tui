@@ -114,6 +114,11 @@ fn test_detail_movie_minimal_data() {
         cd_label: None,
         cd_format: None,
         cd_genres: None,
+        game_platform: None,
+        game_developer: None,
+        game_publisher: None,
+        game_modes: None,
+        cover_path: None,
     };
     let state = UiState::default();
     let theme = common::make_theme();
