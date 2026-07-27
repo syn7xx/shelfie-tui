@@ -18,6 +18,7 @@ pub struct MovieData {
     pub countries: Vec<String>,
     pub genres: Vec<String>,
     pub director: Option<String>,
+    pub cover_url: Option<String>,
 }
 
 #[derive(Debug, Clone)]

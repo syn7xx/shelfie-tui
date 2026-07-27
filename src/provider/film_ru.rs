@@ -91,6 +91,8 @@ struct LdMovie {
     country_of_origin: Option<serde_json::Value>,
     #[serde(default)]
     director: Option<serde_json::Value>,
+    #[serde(default)]
+    image: Option<serde_json::Value>,
 }
 
 pub async fn get_details(url: &str) -> Result<MovieData, AppError> {
@@ -146,6 +148,7 @@ fn parse_movie_page(html: &str, _url: &str) -> Result<MovieData, AppError> {
         .unwrap_or_default();
 
     let director = ld.director.as_ref().and_then(extract_director_from_ld);
+    let cover_url = ld.image.as_ref().and_then(extract_image_url);
     Ok(MovieData {
         title,
         original_title,
@@ -155,6 +158,7 @@ fn parse_movie_page(html: &str, _url: &str) -> Result<MovieData, AppError> {
         countries,
         genres,
         director,
+        cover_url,
     })
 }
 
@@ -285,6 +289,23 @@ fn extract_director_from_ld(v: &serde_json::Value) -> Option<String> {
             .and_then(|d| d.get("name"))
             .and_then(|n| n.as_str())
             .map(String::from),
+        _ => None,
+    }
+}
+
+fn extract_image_url(v: &serde_json::Value) -> Option<String> {
+    match v {
+        serde_json::Value::String(s) => {
+            let s = s.trim();
+            if s.starts_with("http") && !s.is_empty() {
+                Some(s.to_string())
+            } else {
+                None
+            }
+        }
+        serde_json::Value::Object(m) => {
+            m.get("url").and_then(|u| u.as_str()).map(|s| s.to_string())
+        }
         _ => None,
     }
 }
