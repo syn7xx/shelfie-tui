@@ -18,6 +18,7 @@ pub struct AppState {
     pub running: bool,
     pub db: sqlx::SqlitePool,
     pub rt: tokio::runtime::Runtime,
+    pub data_dir: String,
     pub ui: UiState,
     pub items: Vec<ListItem>,
     pub needs_load: bool,
@@ -27,7 +28,7 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(db: sqlx::SqlitePool, rt: tokio::runtime::Runtime) -> Self {
+    pub fn new(db: sqlx::SqlitePool, rt: tokio::runtime::Runtime, data_dir: String) -> Self {
         let db_clone = db.clone();
         let theme_name = rt
             .block_on(async move { db::queries::get_setting(&db_clone, "theme").await })
@@ -41,6 +42,7 @@ impl AppState {
             running: true,
             db,
             rt,
+            data_dir,
             ui: UiState::default(),
             items: Vec::new(),
             needs_load: true,

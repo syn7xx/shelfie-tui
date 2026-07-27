@@ -17,23 +17,44 @@ use clap::Parser;
 #[derive(clap::Parser)]
 struct Args {
     /// Path to SQLite database file
-    #[arg(long, default_value = "shelfie.db")]
+    #[arg(long, default_value = "~/.shelfie-tui/shelfie.db")]
     db: String,
+}
+
+fn resolve_path(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix("~/") {
+        if let Ok(home) = std::env::var("HOME") {
+            return format!("{}/{}", home.trim_end_matches('/'), rest);
+        }
+    }
+    path.to_string()
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
+    let db_path = resolve_path(&args.db);
+
+    // Ensure data directory exists
+    if let Some(parent) = std::path::Path::new(&db_path).parent() {
+        std::fs::create_dir_all(parent)?;
+        std::fs::create_dir_all(parent.join("covers"))?;
+    }
 
     // Tokio runtime for async DB operations (runs on its own thread pool)
     let rt = tokio::runtime::Runtime::new()?;
-    let db = rt.block_on(db::init(&args.db))?;
+    let db = rt.block_on(db::init(&db_path))?;
 
     // Terminal setup
     enable_raw_mode()?;
     stdout().execute(EnterAlternateScreen)?;
     let mut terminal = ratatui::Terminal::new(CrosstermBackend::new(stdout()))?;
 
-    let result = app::AppState::new(db, rt).run(&mut terminal);
+    let data_dir = std::path::Path::new(&db_path)
+        .parent()
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|| ".".to_string());
+
+    let result = app::AppState::new(db, rt, data_dir).run(&mut terminal);
 
     // Terminal cleanup
     disable_raw_mode()?;
