@@ -61,6 +61,7 @@ pub struct DetailData {
     pub cd_genres: Option<String>,
     // Game-specific
     pub game_platform: Option<String>,
+    pub cover_path: Option<String>,
 }
 
 pub struct ListItem {
