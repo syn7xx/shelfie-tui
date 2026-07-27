@@ -14,7 +14,7 @@ fn test_detail_movie_basic() {
     let state = UiState::default();
     let detail = common::make_movie_detail();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
 
     assert!(text.contains("Детали"), "detail title");
     assert!(text.contains("🎬"), "movie emoji");
@@ -37,7 +37,7 @@ fn test_detail_movie_description() {
     let detail = common::make_movie_detail();
     let state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("Кобб"), "description visible");
     assert!(text.contains("экстракции"), "description visible");
 }
@@ -47,7 +47,7 @@ fn test_detail_movie_edition() {
     let detail = common::make_movie_detail();
     let state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("Blu-ray"), "edition visible");
 }
 
@@ -56,7 +56,7 @@ fn test_detail_movie_countries_and_genres() {
     let detail = common::make_movie_detail();
     let state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("США"), "country");
     assert!(text.contains("фантастика"), "genre");
     assert!(text.contains("боевик"), "genre");
@@ -77,7 +77,7 @@ fn test_detail_movie_status_labels() {
 
     for (status_key, label) in &cases {
         detail.status = status_key.to_string();
-        let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+        let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
         assert!(text.contains(label), "status: {}", label);
     }
 }
@@ -89,7 +89,7 @@ fn test_detail_movie_rating_input_mode() {
     state.detail_rating_val = "7".into();
     let detail = common::make_movie_detail();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("7"), "rating digit");
     assert!(text.contains("_"), "input cursor");
     assert!(text.contains("/10"), "rating scale");
@@ -119,7 +119,7 @@ fn test_detail_movie_minimal_data() {
     };
     let state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("Фильм без данных"), "title visible");
     assert!(text.contains("план"), "status");
     assert!(text.contains("- / 10"), "no rating");
@@ -135,7 +135,7 @@ fn test_detail_delete_confirmation() {
     state.detail_delete_confirm = true;
     let detail = common::make_movie_detail();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("Удалить"), "delete title");
     assert!(text.contains("Начало"), "item name");
     assert!(text.contains("да"), "yes option");
@@ -149,7 +149,7 @@ fn test_detail_delete_confirm_without_data() {
     let mut state = UiState::default();
     state.detail_delete_confirm = true;
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, None, &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, None, &theme, f.area(), &mut None, &mut None));
     assert!(text.trim().is_empty(), "no data → empty render");
 }
 
@@ -162,7 +162,7 @@ fn test_detail_cd_basic() {
     let state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
 
     assert!(text.contains("Детали"), "detail title");
     assert!(text.contains("💿"), "CD emoji");
@@ -180,7 +180,7 @@ fn test_detail_cd_no_status_section() {
     let state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(!text.contains("Статус"), "CD has no status section");
 }
 
@@ -189,7 +189,7 @@ fn test_detail_cd_no_status_hint_in_footer() {
     let state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(!text.contains("s:статус"), "CD footer has no status hint");
     assert!(text.contains("r:рейтинг"), "CD has rating hint");
     assert!(text.contains("d:удалить"), "CD has delete hint");
@@ -200,7 +200,7 @@ fn test_detail_cd_label_and_format() {
     let state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("Лейбл: Columbia"), "label field");
     assert!(text.contains("Формат: CD"), "format field");
     assert!(text.contains("Жанры: electronic"), "genres field");
@@ -211,7 +211,7 @@ fn test_detail_cd_rating() {
     let state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("8 / 10"), "CD rating");
 }
 
@@ -220,7 +220,7 @@ fn test_detail_cd_description() {
     let detail = common::make_cd_detail();
     let state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, Some(&detail), &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("Daft Punk"), "CD description");
 }
 
@@ -232,6 +232,6 @@ fn test_detail_cd_description() {
 fn test_detail_loading_state() {
     let state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| detail::render(f, &state, None, &theme, f.area()));
+    let text = common::draw(|f| detail::render(f, &state, None, &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("Загрузка"), "loading text");
 }

@@ -9,6 +9,7 @@ use ratatui::{
     style::{Color, Style},
     widgets::{Block, BorderType, Borders, Paragraph},
 };
+use ratatui_image::{StatefulImage, picker::Picker, protocol::StatefulProtocol};
 
 use crate::tui::components;
 use crate::tui::state::{DetailData, UiState};
@@ -20,6 +21,8 @@ pub fn render(
     data: Option<&DetailData>,
     theme: &Theme,
     area: Rect,
+    cover_picker: &mut Option<Picker>,
+    cover_protocol: &mut Option<StatefulProtocol>,
 ) {
     // Delete confirmation modal
     if state.detail_delete_confirm {
@@ -67,8 +70,14 @@ pub fn render(
                 .constraints([Constraint::Length(42), Constraint::Min(0)])
                 .split(inner);
 
-            // Cover placeholder on the left
-            render_cover_placeholder(f, &columns[0]);
+            // Cover image on the left
+            render_cover(
+                f,
+                d.cover_path.as_ref().unwrap(),
+                &columns[0],
+                cover_picker,
+                cover_protocol,
+            );
 
             // Text content on the right
             let inner_width = columns[1].width as usize;
@@ -105,6 +114,26 @@ pub fn render(
             inner,
         );
     }
+}
+
+fn render_cover(
+    f: &mut Frame,
+    _cover_path: &str,
+    area: &Rect,
+    _picker: &mut Option<Picker>,
+    protocol: &mut Option<StatefulProtocol>,
+) {
+    let protocol = match protocol {
+        Some(p) => p,
+        None => {
+            // Fallback: placeholder with text
+            render_cover_placeholder(f, area);
+            return;
+        }
+    };
+
+    let image = StatefulImage::default();
+    f.render_stateful_widget(image, *area, protocol);
 }
 
 fn render_cover_placeholder(f: &mut Frame, area: &Rect) {

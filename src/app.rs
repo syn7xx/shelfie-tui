@@ -1,5 +1,6 @@
 use crossterm::event::{self, Event, KeyCode};
 use ratatui::{Frame, Terminal};
+use ratatui_image::{picker::Picker, protocol::StatefulProtocol};
 use std::io;
 
 use crate::db::{
@@ -25,6 +26,8 @@ pub struct AppState {
     pub theme: Theme,
     pub theme_name: ThemeName,
     pub detail_data: Option<DetailData>,
+    pub cover_picker: Option<Picker>,
+    pub cover_protocol: Option<StatefulProtocol>,
 }
 
 impl AppState {
@@ -49,6 +52,8 @@ impl AppState {
             theme,
             theme_name,
             detail_data: None,
+            cover_picker: None,
+            cover_protocol: None,
         }
     }
 
@@ -118,13 +123,21 @@ impl AppState {
 
     // ---- Render ----
 
-    fn render(&self, f: &mut Frame) {
+    fn render(&mut self, f: &mut Frame) {
         let area = f.area();
         match self.ui.screen {
             ActiveScreen::Library => library::render(f, &self.ui, &self.items, &self.theme, area),
             ActiveScreen::AddItem => add_item::render(f, &self.ui, &self.theme, area),
             ActiveScreen::Detail => {
-                detail::render(f, &self.ui, self.detail_data.as_ref(), &self.theme, area);
+                detail::render(
+                    f,
+                    &self.ui,
+                    self.detail_data.as_ref(),
+                    &self.theme,
+                    area,
+                    &mut self.cover_picker,
+                    &mut self.cover_protocol,
+                );
             }
             ActiveScreen::Help => help::render(f, &self.theme, area),
         }
@@ -804,6 +817,28 @@ impl AppState {
                 cover_path: movie.as_ref().and_then(|m| m.cover_path.clone()),
             }
         });
+
+        // Initialize cover picker for image rendering
+        if self.cover_picker.is_none() {
+            self.cover_picker = Some(Picker::from_fontsize((7, 14)));
+        }
+
+        // Load cover image if available
+        self.cover_protocol = self
+            .detail_data
+            .as_ref()
+            .and_then(|d| d.cover_path.as_ref())
+            .and_then(|cover_path| {
+                let path = std::path::Path::new(cover_path);
+                if !path.exists() {
+                    return None;
+                }
+                let reader = image::ImageReader::open(cover_path).ok()?;
+                let img = reader.decode().ok()?;
+                self.cover_picker
+                    .as_ref()
+                    .map(|picker| picker.new_resize_protocol(img))
+            });
     }
     // ---- Helpers ----
 
