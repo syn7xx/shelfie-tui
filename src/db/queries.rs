@@ -179,7 +179,7 @@ pub async fn create_movie(
         .await?;
 
     sqlx::query(
-        "INSERT INTO movie_details (item_id, runtime_min, countries, genres, edition_type, director) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
+        "INSERT INTO movie_details (item_id, runtime_min, countries, genres, edition_type, director, cover_path) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"
     )
         .bind(&id)
         .bind(details.runtime_min)
@@ -187,6 +187,7 @@ pub async fn create_movie(
         .bind(&details.genres)
         .bind(&details.edition_type)
         .bind(&details.director)
+        .bind(&details.cover_path)
         .execute(pool)
         .await?;
 

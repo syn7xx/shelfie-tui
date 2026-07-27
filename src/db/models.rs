@@ -35,6 +35,7 @@ pub struct MovieDetails {
     pub genres: Option<String>,
     pub edition_type: Option<String>,
     pub director: Option<String>,
+    pub cover_path: Option<String>,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]

@@ -528,6 +528,7 @@ impl AppState {
                             genres: Some(data.genres.join(", ")),
                             edition_type: Some(edition.to_string()),
                             director: data.director.clone(),
+                            cover_path: None,
                         },
                     )
                     .await
@@ -548,6 +549,7 @@ impl AppState {
                             genres: None,
                             edition_type: Some(edition.to_string()),
                             director: None,
+                            cover_path: None,
                         },
                     )
                     .await
