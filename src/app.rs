@@ -9,7 +9,8 @@ use crate::db::{
 use crate::provider;
 use crate::tui::screens::{add_item, detail, help, library};
 use crate::tui::state::{
-    ActiveScreen, AddResult, DetailData, ITEM_TYPES, ListItem, STATUS_FILTERS, UiState, latin_key,
+    ActiveScreen, AddResult, DetailData, EDITIONS, ITEM_TYPES, ListItem, PLATFORMS, STATUS_FILTERS,
+    UiState, latin_key,
 };
 use crate::tui::theme::{Theme, ThemeName};
 
@@ -100,7 +101,7 @@ impl AppState {
                 edition: row.edition,
                 artist: row.cd_artist,
                 album_type: row.cd_album_type,
-                platform: None,
+                platform: row.game_platform,
             })
             .collect();
 
@@ -272,7 +273,7 @@ impl AppState {
                 }
                 KeyCode::Enter => {
                     let r = self.ui.add_pending.take().unwrap();
-                    let edition = ["DVD", "Blu-ray", "4K UHD"][self.ui.add_selected].to_string();
+                    let edition = EDITIONS[self.ui.add_selected].to_string();
                     if self.save_from_provider(&r, &edition) {
                         self.ui.screen = ActiveScreen::Library;
                         self.needs_load = true;
@@ -290,6 +291,12 @@ impl AppState {
                 }
                 _ => {}
             }
+            return;
+        }
+
+        // Game manual add mode
+        if self.ui.active_tab == 2 {
+            self.input_add_game(code);
             return;
         }
 
@@ -366,6 +373,81 @@ impl AppState {
         }
     }
 
+    fn input_add_game(&mut self, code: KeyCode) {
+        match code {
+            KeyCode::Esc => {
+                self.ui.add_error = None;
+                self.ui.add_game_title.clear();
+                self.ui.add_game_platform_idx = 0;
+                self.ui.add_game_field = 0;
+                self.ui.screen = ActiveScreen::Library;
+            }
+            KeyCode::Tab => {
+                self.ui.add_game_field = (self.ui.add_game_field + 1) % 2;
+            }
+            KeyCode::BackTab => {
+                self.ui.add_game_field = if self.ui.add_game_field == 0 { 1 } else { 0 };
+            }
+            KeyCode::Enter => {
+                let title = self.ui.add_game_title.trim().to_string();
+                if title.is_empty() {
+                    self.ui.add_error = Some("Название не может быть пустым".into());
+                    return;
+                }
+                let platform = PLATFORMS[self.ui.add_game_platform_idx];
+                let db = self.db.clone();
+                let dup = self.rt.block_on(async {
+                    db::queries::find_duplicate_game(&db, &title, platform).await
+                });
+                if let Ok(Some(_)) = dup {
+                    self.ui.add_error =
+                        Some(format!("«{}» на {} уже есть в библиотеке", title, platform));
+                    return;
+                }
+                let db2 = self.db.clone();
+                let _ = self
+                    .rt
+                    .block_on(async { db::queries::create_game(&db2, &title, platform).await });
+                self.ui.add_error = None;
+                self.ui.add_game_title.clear();
+                self.ui.add_game_platform_idx = 0;
+                self.ui.add_game_field = 0;
+                self.ui.screen = ActiveScreen::Library;
+                self.needs_load = true;
+            }
+            KeyCode::Up => {
+                if self.ui.add_game_field == 1 && self.ui.add_game_platform_idx > 0 {
+                    self.ui.add_game_platform_idx -= 1;
+                }
+            }
+            KeyCode::Down => {
+                if self.ui.add_game_field == 1
+                    && self.ui.add_game_platform_idx < PLATFORMS.len() - 1
+                {
+                    self.ui.add_game_platform_idx += 1;
+                }
+            }
+            KeyCode::Backspace => {
+                if self.ui.add_game_field == 0 {
+                    let prev = Self::prev_char_boundary(
+                        &self.ui.add_game_title,
+                        self.ui.add_game_title.len(),
+                    );
+                    if prev < self.ui.add_game_title.len() {
+                        self.ui.add_game_title.remove(prev);
+                    }
+                }
+            }
+            KeyCode::Char(c) => {
+                if self.ui.add_game_field == 0 {
+                    self.ui.add_error = None;
+                    self.ui.add_game_title.push(c);
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn do_provider_search(&mut self) {
         let item_type = ITEM_TYPES[self.ui.active_tab];
         let query = self.ui.add_query.clone();
@@ -400,122 +482,126 @@ impl AppState {
     }
 
     fn save_from_provider(&mut self, result: &AddResult, edition: &str) -> bool {
-        let item_type = ITEM_TYPES[self.ui.active_tab];
-        match item_type {
-            "movie" => {
-                let data = self
-                    .rt
-                    .block_on(async { provider::film_ru::get_details(&result.url).await });
-
-                let (title, year) = match &data {
-                    Ok(data) => (data.title.clone(), data.year),
-                    Err(_) => (
-                        result.title.clone(),
-                        result.year.as_deref().and_then(|s| s.parse().ok()),
-                    ),
-                };
-
-                let dup = self.rt.block_on(async {
-                    db::queries::find_duplicate_movie(&self.db, &title, year).await
-                });
-                if let Ok(Some(_)) = dup {
-                    self.ui.add_error = Some(format!("«{}» уже есть в библиотеке", title));
-                    return false;
-                }
-
-                match data {
-                    Ok(data) => {
-                        let _ = self.rt.block_on(async {
-                            db::queries::create_movie(
-                                &self.db,
-                                &data.title,
-                                data.original_title.as_deref(),
-                                data.year,
-                                data.description.as_deref(),
-                                &MovieDetails {
-                                    item_id: String::new(),
-                                    runtime_min: data.runtime_min,
-                                    countries: Some(data.countries.join(", ")),
-                                    genres: Some(data.genres.join(", ")),
-                                    edition_type: Some(edition.to_string()),
-                                    director: data.director.clone(),
-                                },
-                            )
-                            .await
-                        });
-                    }
-                    Err(_) => {
-                        let _ = self.rt.block_on(async {
-                            db::queries::create_movie(
-                                &self.db,
-                                &result.title,
-                                None,
-                                result.year.as_deref().and_then(|s| s.parse().ok()),
-                                None,
-                                &MovieDetails {
-                                    item_id: String::new(),
-                                    runtime_min: None,
-                                    countries: None,
-                                    genres: None,
-                                    edition_type: Some(edition.to_string()),
-                                    director: None,
-                                },
-                            )
-                            .await
-                        });
-                    }
-                }
-                true
-            }
-            "cd" => {
-                let id = result
-                    .url
-                    .rsplit('/')
-                    .next()
-                    .and_then(|s| s.parse::<i64>().ok());
-                if let Some(id) = id {
-                    let data = self
-                        .rt
-                        .block_on(async { provider::deezer::get_album_details(id).await });
-                    if let Ok(data) = data {
-                        let dup = self.rt.block_on(async {
-                            db::queries::find_duplicate_cd(&self.db, &data.title, data.year).await
-                        });
-                        if let Ok(Some(_)) = dup {
-                            self.ui.add_error =
-                                Some(format!("«{}» уже есть в библиотеке", data.title));
-                            return false;
-                        }
-                        let _ = self.rt.block_on(async {
-                            db::queries::create_cd(
-                                &self.db,
-                                &data.title,
-                                None,
-                                data.year,
-                                None,
-                                &CdDetails {
-                                    item_id: String::new(),
-                                    artist: data.artist,
-                                    album_type: data.album_type,
-                                    label: data.label,
-                                    catalog_number: None,
-                                    cd_format: None,
-                                    disc_count: None,
-                                    genres: Some(data.genres.join(", ")),
-                                    countries: None,
-                                    deezer_id: data.deezer_id,
-                                    rating: None,
-                                    comment: None,
-                                },
-                            )
-                            .await
-                        });
-                    }
-                }
-                true
-            }
+        match ITEM_TYPES[self.ui.active_tab] {
+            "movie" => self.save_movie(result, edition),
+            "cd" => self.save_cd(result),
             _ => true,
         }
+    }
+
+    fn save_movie(&mut self, result: &AddResult, edition: &str) -> bool {
+        let data = self
+            .rt
+            .block_on(async { provider::film_ru::get_details(&result.url).await });
+
+        let (title, year) = match &data {
+            Ok(data) => (data.title.clone(), data.year),
+            Err(_) => (
+                result.title.clone(),
+                result.year.as_deref().and_then(|s| s.parse().ok()),
+            ),
+        };
+
+        let dup = self
+            .rt
+            .block_on(async { db::queries::find_duplicate_movie(&self.db, &title, year).await });
+        if let Ok(Some(_)) = dup {
+            self.ui.add_error = Some(format!("«{}» уже есть в библиотеке", title));
+            return false;
+        }
+
+        match data {
+            Ok(data) => {
+                let _ = self.rt.block_on(async {
+                    db::queries::create_movie(
+                        &self.db,
+                        &data.title,
+                        data.original_title.as_deref(),
+                        data.year,
+                        data.description.as_deref(),
+                        &MovieDetails {
+                            item_id: String::new(),
+                            runtime_min: data.runtime_min,
+                            countries: Some(data.countries.join(", ")),
+                            genres: Some(data.genres.join(", ")),
+                            edition_type: Some(edition.to_string()),
+                            director: data.director.clone(),
+                        },
+                    )
+                    .await
+                });
+            }
+            Err(_) => {
+                let _ = self.rt.block_on(async {
+                    db::queries::create_movie(
+                        &self.db,
+                        &result.title,
+                        None,
+                        result.year.as_deref().and_then(|s| s.parse().ok()),
+                        None,
+                        &MovieDetails {
+                            item_id: String::new(),
+                            runtime_min: None,
+                            countries: None,
+                            genres: None,
+                            edition_type: Some(edition.to_string()),
+                            director: None,
+                        },
+                    )
+                    .await
+                });
+            }
+        }
+        true
+    }
+
+    fn save_cd(&mut self, result: &AddResult) -> bool {
+        let id = result
+            .url
+            .rsplit('/')
+            .next()
+            .and_then(|s| s.parse::<i64>().ok());
+        let Some(id) = id else {
+            return true;
+        };
+        let data = self
+            .rt
+            .block_on(async { provider::deezer::get_album_details(id).await });
+        let Ok(data) = data else {
+            return true;
+        };
+        let dup = self.rt.block_on(async {
+            db::queries::find_duplicate_cd(&self.db, &data.title, data.year).await
+        });
+        if let Ok(Some(_)) = dup {
+            self.ui.add_error = Some(format!("«{}» уже есть в библиотеке", data.title));
+            return false;
+        }
+        let _ = self.rt.block_on(async {
+            db::queries::create_cd(
+                &self.db,
+                &data.title,
+                None,
+                data.year,
+                None,
+                &CdDetails {
+                    item_id: String::new(),
+                    artist: data.artist,
+                    album_type: data.album_type,
+                    label: data.label,
+                    catalog_number: None,
+                    cd_format: None,
+                    disc_count: None,
+                    genres: Some(data.genres.join(", ")),
+                    countries: None,
+                    deezer_id: data.deezer_id,
+                    rating: None,
+                    comment: None,
+                },
+            )
+            .await
+        });
+        true
     }
 
     // ---- Detail input ----
@@ -622,16 +708,32 @@ impl AppState {
             .block_on(async { db::queries::get_user_item(&self.db, id).await })
             .ok()
             .flatten();
-        let movie = self
-            .rt
-            .block_on(async { db::queries::get_movie_details(&self.db, id).await })
-            .ok()
-            .flatten();
-        let cd = self
-            .rt
-            .block_on(async { db::queries::get_cd_details(&self.db, id).await })
-            .ok()
-            .flatten();
+
+        // Load only the relevant detail table based on item type
+        let movie = if item.as_ref().map_or(false, |i| i.item_type == "movie") {
+            self.rt
+                .block_on(async { db::queries::get_movie_details(&self.db, id).await })
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
+        let cd = if item.as_ref().map_or(false, |i| i.item_type == "cd") {
+            self.rt
+                .block_on(async { db::queries::get_cd_details(&self.db, id).await })
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
+        let game = if item.as_ref().map_or(false, |i| i.item_type == "game") {
+            self.rt
+                .block_on(async { db::queries::get_game_details(&self.db, id).await })
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
 
         self.detail_data = item.map(|li| {
             let item_type = li.item_type.clone();
@@ -658,11 +760,7 @@ impl AppState {
                 cd_label: cd.as_ref().and_then(|c| c.label.clone()),
                 cd_format: cd.as_ref().and_then(|c| c.cd_format.clone()),
                 cd_genres: cd.as_ref().and_then(|c| c.genres.clone()),
-                game_platform: None,
-                game_developer: None,
-                game_publisher: None,
-                game_modes: None,
-                cover_path: None,
+                game_platform: game.as_ref().and_then(|g| g.platform.clone()),
             }
         });
     }

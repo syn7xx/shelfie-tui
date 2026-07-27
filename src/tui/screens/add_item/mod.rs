@@ -1,5 +1,7 @@
+mod game;
+
 use crate::tui::components;
-use crate::tui::state::UiState;
+use crate::tui::state::{EDITIONS, UiState};
 use crate::tui::theme::Theme;
 use ratatui::{
     Frame,
@@ -7,8 +9,6 @@ use ratatui::{
     style::Style,
     widgets::{Block, BorderType, Borders, List, ListItem as RListItem, Paragraph},
 };
-
-const EDITIONS: [&str; 3] = ["DVD", "Blu-ray", "4K UHD"];
 
 pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
     // Edition type picker
@@ -76,6 +76,12 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
         return;
     }
 
+    // Game manual add form
+    if state.active_tab == 2 {
+        game::render(f, state, theme, area);
+        return;
+    }
+
     // Normal search view
     let block = Block::default()
         .borders(Borders::ALL)
@@ -120,7 +126,6 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
         let visible_rows = (chunks[1].height as usize).saturating_sub(1);
         let max_scroll = total.saturating_sub(visible_rows);
         let mut scroll = state.add_scroll.min(max_scroll);
-        // Ensure add_selected is always in the visible window
         if state.add_selected < scroll {
             scroll = state.add_selected;
         } else if state.add_selected >= scroll + visible_rows {

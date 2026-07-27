@@ -1,15 +1,16 @@
 mod cd;
+mod game;
 mod movie;
 
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     style::Modifier,
     widgets::{Block, BorderType, Borders, Paragraph, Table, Tabs},
-    Frame,
 };
 
 use crate::tui::components;
-use crate::tui::state::{ListItem, UiState, STATUS_FILTERS, STATUS_FILTER_LABELS, TAB_NAMES};
+use crate::tui::state::{ListItem, STATUS_FILTER_LABELS, STATUS_FILTERS, TAB_NAMES, UiState};
 use crate::tui::theme::Theme;
 
 const TAB_EMOJI: [&str; 4] = ["🎬", "📖", "🎮", "🎵"];
@@ -93,8 +94,9 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
 
     // Dispatch to type-specific table builder
     let (header, rows, widths) = match state.active_tab {
+        2 => game::build_table(&visible, selected, theme),
         3 => cd::build_table(&visible, selected, theme),
-        _ => movie::build_table(&visible, selected, theme), // books/games share movie layout for now
+        _ => movie::build_table(&visible, selected, theme),
     };
 
     let header = header.style(theme.surface_style().add_modifier(Modifier::BOLD));

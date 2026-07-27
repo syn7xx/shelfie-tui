@@ -100,10 +100,6 @@ pub fn make_movie_detail() -> DetailData {
         cd_format: None,
         cd_genres: None,
         game_platform: None,
-        game_developer: None,
-        game_publisher: None,
-        game_modes: None,
-        cover_path: None,
     }
 }
 
@@ -126,10 +122,6 @@ pub fn make_cd_detail() -> DetailData {
         cd_format: Some("CD".into()),
         cd_genres: Some("electronic, disco, funk".into()),
         game_platform: None,
-        game_developer: None,
-        game_publisher: None,
-        game_modes: None,
-        cover_path: None,
     }
 }
 

@@ -7,7 +7,7 @@ use ratatui::{
 use crate::tui::state::{DetailData, UiState};
 use crate::tui::theme::Theme;
 
-use super::helpers::wrap_text;
+use super::helpers;
 
 /// Build content lines for CD/music detail view.
 pub fn build_content(
@@ -19,26 +19,15 @@ pub fn build_content(
     let mut lines: Vec<(Constraint, Line)> = Vec::new();
 
     // Title
-    lines.push((
-        Constraint::Length(1),
-        Line::from(Span::styled(
-            d.title.clone(),
-            Style::default()
-                .fg(theme.fg)
-                .add_modifier(ratatui::style::Modifier::BOLD),
-        )),
-    ));
+    lines.push(helpers::title_line(d, theme));
     // Artist · Year · Album Type
-    lines.push((Constraint::Length(1), cd_subline(d, theme)));
+    lines.push(cd_subline(d, theme));
 
     // Spacer
-    lines.push((Constraint::Length(1), Line::from("")));
+    lines.push(helpers::spacer());
 
     // -- Информация --
-    lines.push((
-        Constraint::Length(1),
-        Line::from(Span::styled("── Информация ──", theme.header_style())),
-    ));
+    lines.push(helpers::section_header("Информация", theme));
     if let Some(ref label) = d.cd_label {
         lines.push((
             Constraint::Length(1),
@@ -67,23 +56,12 @@ pub fn build_content(
         ));
     }
 
-    // Description
-    if let Some(ref desc) = d.description {
-        if !desc.is_empty() && desc != "-" {
-            let wrapped = wrap_text(desc, inner_width.saturating_sub(2));
-            for line_text in wrapped.iter().take(4) {
-                lines.push((
-                    Constraint::Length(1),
-                    Line::from(Span::styled(line_text.clone(), theme.muted_style())),
-                ));
-            }
-        }
-    }
+    helpers::append_description(&mut lines, d, theme, inner_width);
 
     // Spacer
-    lines.push((Constraint::Length(1), Line::from("")));
+    lines.push(helpers::spacer());
 
-    // Rating (no status dot)
+    // Rating (no status)
     let cd_rating = if state.detail_rating_input {
         Line::from(Span::styled(
             format!("★ [{}_]/10", state.detail_rating_val),
@@ -98,7 +76,7 @@ pub fn build_content(
     lines.push((Constraint::Length(1), cd_rating));
 
     // Spacer
-    lines.push((Constraint::Length(1), Line::from("")));
+    lines.push(helpers::spacer());
 
     // Footer hints (no s:статус)
     lines.push((
@@ -112,7 +90,7 @@ pub fn build_content(
     lines
 }
 
-fn cd_subline(d: &DetailData, theme: &Theme) -> Line<'static> {
+fn cd_subline(d: &DetailData, theme: &Theme) -> (Constraint, Line<'static>) {
     let mut parts: Vec<Span> = Vec::new();
     if let Some(ref artist) = d.cd_artist {
         parts.push(Span::styled(artist.clone(), theme.muted_style()));
@@ -128,5 +106,5 @@ fn cd_subline(d: &DetailData, theme: &Theme) -> Line<'static> {
     if parts.is_empty() {
         parts.push(Span::styled("-", theme.muted_style()));
     }
-    Line::from(parts)
+    (Constraint::Length(1), Line::from(parts))
 }

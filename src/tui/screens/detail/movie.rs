@@ -1,15 +1,14 @@
 use ratatui::{
     layout::Constraint,
-    style::Style,
     text::{Line, Span},
 };
 
-use crate::tui::state::{status_label, DetailData, UiState};
+use crate::tui::state::{DetailData, UiState};
 use crate::tui::theme::Theme;
 
-use super::helpers::wrap_text;
+use super::helpers;
 
-/// Build content lines for movie/book/game detail view.
+/// Build content lines for movie detail view.
 pub fn build_content(
     d: &DetailData,
     state: &UiState,
@@ -19,27 +18,16 @@ pub fn build_content(
     let mut lines: Vec<(Constraint, Line)> = Vec::new();
 
     // Title
-    lines.push((
-        Constraint::Length(1),
-        Line::from(Span::styled(
-            d.title.clone(),
-            Style::default()
-                .fg(theme.fg)
-                .add_modifier(ratatui::style::Modifier::BOLD),
-        )),
-    ));
+    lines.push(helpers::title_line(d, theme));
     // Year · Country · Genres
-    lines.push((Constraint::Length(1), subline(d, theme)));
+    lines.push(subline(d, theme));
 
     // Spacer
-    lines.push((Constraint::Length(1), Line::from("")));
+    lines.push(helpers::spacer());
 
     // -- Статус --
-    lines.push((
-        Constraint::Length(1),
-        Line::from(Span::styled("── Статус ──", theme.header_style())),
-    ));
-    lines.push((Constraint::Length(1), status_line(d, state, theme)));
+    lines.push(helpers::section_header("Статус", theme));
+    lines.push(helpers::status_line(d, state, theme));
     if let Some(ref ed) = d.edition {
         lines.push((
             Constraint::Length(1),
@@ -48,29 +36,14 @@ pub fn build_content(
     }
 
     // Spacer
-    lines.push((Constraint::Length(1), Line::from("")));
+    lines.push(helpers::spacer());
 
     // -- Информация --
-    lines.push((
-        Constraint::Length(1),
-        Line::from(Span::styled("── Информация ──", theme.header_style())),
-    ));
-
-    // Description
-    if let Some(ref desc) = d.description {
-        if !desc.is_empty() && desc != "-" {
-            let wrapped = wrap_text(desc, inner_width.saturating_sub(2));
-            for line_text in wrapped.iter().take(4) {
-                lines.push((
-                    Constraint::Length(1),
-                    Line::from(Span::styled(line_text.clone(), theme.muted_style())),
-                ));
-            }
-        }
-    }
+    lines.push(helpers::section_header("Информация", theme));
+    helpers::append_description(&mut lines, d, theme, inner_width);
 
     // Spacer
-    lines.push((Constraint::Length(1), Line::from("")));
+    lines.push(helpers::spacer());
 
     // ⏱ runtime + 🎬 director
     lines.push((
@@ -92,7 +65,7 @@ pub fn build_content(
     ));
 
     // Spacer
-    lines.push((Constraint::Length(1), Line::from("")));
+    lines.push(helpers::spacer());
 
     // Footer hints
     lines.push((
@@ -106,7 +79,7 @@ pub fn build_content(
     lines
 }
 
-fn subline(d: &DetailData, theme: &Theme) -> Line<'static> {
+fn subline(d: &DetailData, theme: &Theme) -> (Constraint, Line<'static>) {
     let mut parts: Vec<Span> = Vec::new();
     if let Some(y) = d.year {
         parts.push(Span::styled(y.to_string(), theme.muted_style()));
@@ -122,30 +95,5 @@ fn subline(d: &DetailData, theme: &Theme) -> Line<'static> {
     if parts.is_empty() {
         parts.push(Span::styled("-", theme.muted_style()));
     }
-    Line::from(parts)
-}
-
-fn status_line(d: &DetailData, state: &UiState, theme: &Theme) -> Line<'static> {
-    let sc = theme.status_color(&d.status);
-    if state.detail_rating_input {
-        Line::from(vec![
-            Span::styled(
-                format!("● {}  ", status_label(&d.status)),
-                Style::default().fg(sc),
-            ),
-            Span::styled(
-                format!("★ [{}_]/10", state.detail_rating_val),
-                Style::default().fg(sc),
-            ),
-        ])
-    } else {
-        Line::from(vec![Span::styled(
-            format!(
-                "● {}                    ★ {} / 10",
-                status_label(&d.status),
-                d.rating.map_or("-".into(), |r| r.to_string())
-            ),
-            Style::default().fg(sc),
-        )])
-    }
+    (Constraint::Length(1), Line::from(parts))
 }

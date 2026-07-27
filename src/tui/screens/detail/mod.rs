@@ -1,11 +1,12 @@
 mod cd;
+mod game;
 mod helpers;
 mod movie;
 
 use ratatui::{
+    Frame,
     layout::{Constraint, Layout, Rect},
     widgets::{Block, BorderType, Borders, Paragraph},
-    Frame,
 };
 
 use crate::tui::components;
@@ -43,7 +44,11 @@ pub fn render(
     }
 
     // Normal detail view
-    let title_emoji = data.map_or("🎬", |d| if d.item_type == "cd" { "💿" } else { "🎬" });
+    let title_emoji = data.map_or("🎬", |d| match d.item_type.as_str() {
+        "cd" => "💿",
+        "game" => "🎮",
+        _ => "🎬",
+    });
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
@@ -59,7 +64,8 @@ pub fn render(
         // Dispatch to type-specific content builder
         let lines = match d.item_type.as_str() {
             "cd" => cd::build_content(d, state, theme, inner_width),
-            _ => movie::build_content(d, state, theme, inner_width), // movie/book/game default
+            "game" => game::build_content(d, state, theme, inner_width),
+            _ => movie::build_content(d, state, theme, inner_width),
         };
 
         let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();

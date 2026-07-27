@@ -4,7 +4,7 @@ use ratatui::{
     widgets::{Cell, Row},
 };
 
-use crate::tui::state::{status_label, ListItem};
+use crate::tui::state::{ListItem, status_label};
 use crate::tui::theme::Theme;
 
 /// Build movie-table rows and header. Books and games share this layout (status columns).
@@ -12,7 +12,7 @@ pub fn build_table<'a>(
     items: &[(usize, &'a ListItem)],
     selected: usize,
     theme: &Theme,
-) -> (Row<'a>, Vec<Row<'a>>, [Constraint; 5]) {
+) -> (Row<'a>, Vec<Row<'a>>, Vec<Constraint>) {
     let header = Row::new([
         Cell::from("Название"),
         Cell::from("Год"),
@@ -48,7 +48,7 @@ pub fn build_table<'a>(
         })
         .collect();
 
-    let widths = [
+    let widths = vec![
         Constraint::Percentage(40),
         Constraint::Length(6),
         Constraint::Length(12),
