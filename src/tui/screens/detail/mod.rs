@@ -5,7 +5,8 @@ mod movie;
 
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout, Rect},
+    layout::{Constraint, Direction, Layout, Rect},
+    style::{Color, Style},
     widgets::{Block, BorderType, Borders, Paragraph},
 };
 
@@ -59,21 +60,43 @@ pub fn render(
     f.render_widget(block, area);
 
     if let Some(d) = data {
-        let inner_width = inner.width as usize;
+        // For movies with covers, split horizontally: [cover | text]
+        if d.item_type == "movie" && d.cover_path.is_some() {
+            let columns = Layout::default()
+                .direction(Direction::Horizontal)
+                .constraints([Constraint::Length(42), Constraint::Min(0)])
+                .split(inner);
 
-        // Dispatch to type-specific content builder
-        let lines = match d.item_type.as_str() {
-            "cd" => cd::build_content(d, state, theme, inner_width),
-            "game" => game::build_content(d, state, theme, inner_width),
-            _ => movie::build_content(d, state, theme, inner_width),
-        };
+            // Cover placeholder on the left
+            render_cover_placeholder(f, &columns[0]);
 
-        let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();
-        let chunks = Layout::default().constraints(constraints).split(inner);
+            // Text content on the right
+            let inner_width = columns[1].width as usize;
+            let lines = movie::build_content(d, state, theme, inner_width);
+            let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();
+            let chunks = Layout::default().constraints(constraints).split(columns[1]);
+            for (i, (_, line)) in lines.iter().enumerate() {
+                if i < chunks.len() {
+                    f.render_widget(Paragraph::new(line.clone()), chunks[i]);
+                }
+            }
+        } else {
+            let inner_width = inner.width as usize;
 
-        for (i, (_, line)) in lines.iter().enumerate() {
-            if i < chunks.len() {
-                f.render_widget(Paragraph::new(line.clone()), chunks[i]);
+            // Dispatch to type-specific content builder
+            let lines = match d.item_type.as_str() {
+                "cd" => cd::build_content(d, state, theme, inner_width),
+                "game" => game::build_content(d, state, theme, inner_width),
+                _ => movie::build_content(d, state, theme, inner_width),
+            };
+
+            let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();
+            let chunks = Layout::default().constraints(constraints).split(inner);
+
+            for (i, (_, line)) in lines.iter().enumerate() {
+                if i < chunks.len() {
+                    f.render_widget(Paragraph::new(line.clone()), chunks[i]);
+                }
             }
         }
     } else {
@@ -82,4 +105,20 @@ pub fn render(
             inner,
         );
     }
+}
+
+fn render_cover_placeholder(f: &mut Frame, area: &Rect) {
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Plain)
+        .border_style(Style::default().fg(Color::DarkGray))
+        .title(" Постер ");
+    let inner = block.inner(*area);
+    f.render_widget(block, *area);
+    f.render_widget(
+        Paragraph::new("🖼\nПостер\nзагружен")
+            .style(Style::default().fg(Color::Gray))
+            .centered(),
+        inner,
+    );
 }
