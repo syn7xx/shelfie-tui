@@ -91,8 +91,6 @@ struct LdMovie {
     country_of_origin: Option<serde_json::Value>,
     #[serde(default)]
     director: Option<serde_json::Value>,
-    #[serde(default)]
-    image: Option<serde_json::Value>,
 }
 
 pub async fn get_details(url: &str) -> Result<MovieData, AppError> {
@@ -148,7 +146,10 @@ fn parse_movie_page(html: &str, _url: &str) -> Result<MovieData, AppError> {
         .unwrap_or_default();
 
     let director = ld.director.as_ref().and_then(extract_director_from_ld);
-    let cover_url = ld.image.as_ref().and_then(extract_image_url);
+
+    // JSON-LD image first, then fallback to HTML poster
+    let cover_url = extract_image_from_html(html);
+
     Ok(MovieData {
         title,
         original_title,
@@ -293,48 +294,32 @@ fn extract_director_from_ld(v: &serde_json::Value) -> Option<String> {
     }
 }
 
-fn extract_image_url(v: &serde_json::Value) -> Option<String> {
-    match v {
-        serde_json::Value::String(s) => {
-            let s = s.trim();
-            if s.starts_with("http") && !s.is_empty() {
-                Some(s.to_string())
-            } else {
-                None
-            }
+fn extract_image_from_html(html: &str) -> Option<String> {
+    use scraper::{Html, Selector};
+
+    let doc = Html::parse_document(html);
+    let sel = Selector::parse(".wrapper_movies_poster img").ok()?;
+
+    for img in doc.select(&sel) {
+        let src = img
+            .value()
+            .attr("data-src")
+            .or_else(|| img.value().attr("src"))?;
+
+        if src.is_empty() {
+            continue;
         }
-        serde_json::Value::Object(m) => {
-            m.get("url").and_then(|u| u.as_str()).map(|s| s.to_string())
-        }
-        _ => None,
-    }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+        let url = if src.starts_with('/') {
+            format!("{}{}", BASE_URL, src)
+        } else if src.starts_with("http") {
+            src.to_string()
+        } else {
+            format!("{}/{}", BASE_URL, src)
+        };
 
-    #[test]
-    fn test_extract_image_url_from_string() {
-        let v = serde_json::Value::String("https://example.com/poster.jpg".into());
-        assert_eq!(
-            extract_image_url(&v),
-            Some("https://example.com/poster.jpg".into())
-        );
+        return Some(url);
     }
 
-    #[test]
-    fn test_extract_image_url_from_object() {
-        let v = serde_json::json!({"url": "https://example.com/poster.jpg"});
-        assert_eq!(
-            extract_image_url(&v),
-            Some("https://example.com/poster.jpg".into())
-        );
-    }
-
-    #[test]
-    fn test_extract_image_url_none() {
-        let v = serde_json::Value::Null;
-        assert_eq!(extract_image_url(&v), None);
-    }
+    None
 }

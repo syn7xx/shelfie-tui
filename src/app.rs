@@ -512,7 +512,7 @@ impl AppState {
             Ok(b) => b,
             Err(_) => return,
         };
-        let path = format!("{}/covers/{}.jpg", self.data_dir, item_id);
+        let path = format!("{}/covers/movie/{}.jpg", self.data_dir, item_id);
         if std::fs::write(&path, &bytes).is_err() {
             return;
         }
@@ -664,6 +664,14 @@ impl AppState {
             match code {
                 KeyCode::Char('y') | KeyCode::Char('Y') => {
                     let id = self.ui.detail_id.clone();
+                    // Delete cover file from disk if it exists
+                    if let Some(ref cover_path) = self
+                        .detail_data
+                        .as_ref()
+                        .and_then(|d| d.cover_path.as_ref())
+                    {
+                        let _ = std::fs::remove_file(cover_path);
+                    }
                     let _ = self
                         .rt
                         .block_on(async { db::queries::delete_item(&self.db, &id).await });
@@ -820,7 +828,8 @@ impl AppState {
 
         // Initialize cover picker for image rendering
         if self.cover_picker.is_none() {
-            self.cover_picker = Some(Picker::from_fontsize((7, 14)));
+            self.cover_picker =
+                Some(Picker::from_query_stdio().unwrap_or_else(|_| Picker::from_fontsize((7, 14))));
         }
 
         // Load cover image if available

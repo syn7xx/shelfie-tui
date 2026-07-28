@@ -37,7 +37,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Ensure data directory exists
     if let Some(parent) = std::path::Path::new(&db_path).parent() {
         std::fs::create_dir_all(parent)?;
-        std::fs::create_dir_all(parent.join("covers"))?;
+        std::fs::create_dir_all(parent.join("covers/movie"))?;
+        std::fs::create_dir_all(parent.join("covers/cd"))?;
+        std::fs::create_dir_all(parent.join("covers/game"))?;
+        std::fs::create_dir_all(parent.join("covers/book"))?;
     }
 
     // Tokio runtime for async DB operations (runs on its own thread pool)
