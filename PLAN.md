@@ -4,14 +4,14 @@
 
 Менеджер домашней библиотеки в терминале (Rust + [ratatui](https://ratatui.rs)). Vim-клавиши + стрелки.
 
-| Тип     | Источник                | Форматы                                      |
-|---------|-------------------------|----------------------------------------------|
-| Фильмы  | film.ru (HTML скрейп)   | DVD, Blu-ray, 4K UHD                         |
-| Книги   | Open Library / ISBNdb   | Твёрдая/мягкая обложка, эл., аудио           |
-| Игры    | IGDB / Mobygames        | PC, PlayStation, Xbox, Nintendo              |
-| Музыка  | Deezer API / MusicBrainz| CD, Digipak, Vinyl, Cassette, Digital        |
+| Тип     | Источник                     | Форматы                                      |
+|---------|------------------------------|----------------------------------------------|
+| Фильмы  | film.ru (HTML скрейп)        | DVD, Blu-ray, 4K UHD                         |
+| Книги   | Open Library / Wikipedia     | Твёрдая/мягкая обложка, эл., аудио           |
+| Игры    | Wikipedia (ru) / HTML скрейп | PC, PlayStation, Xbox, Nintendo, Switch, 3DS |
+| Музыка  | Deezer API                   | CD, Digipak, Vinyl, Cassette, Digital        |
 
-**Возможности**: CRUD, парсинг метаданных, парсинг по URL, ручное добавление, фильтрация/поиск, статусы (planned/in_progress/done/dropped) — только для фильмов/книг/игр, рейтинг 1–10, локальный SQLite, мультиязычность RU/EN, экспорт JSON/CSV, конфигурируемые темы.
+**Возможности**: CRUD, парсинг метаданных через внешние источники, фильтрация/поиск, статусы (planned/in_progress/done/dropped) — для фильмов/книг/игр, рейтинг 1–10, локальный SQLite, мультиязычность RU/EN, экспорт JSON/CSV, конфигурируемые темы.
 
 **Не в скоупе**: клиент-сервер, облако, GUI.
 
@@ -23,38 +23,48 @@
 | HTTP          | `reqwest`                      |
 | HTML-парсинг  | `scraper`                      |
 | JSON          | `serde` + `serde_json`         |
-| БД (SQLite)   | `sqlx`                          |
+| БД (SQLite)   | `sqlx`                         |
 | UUID          | `uuid`                         |
 | Логи          | `tracing` + `tracing-subscriber`|
 | CLI           | `clap`                         |
-| Дата/время    | `time`                         |
 | Асинхр.       | `tokio`                        |
+| Pre-commit    | `lefthook` (npm)               |
 
 ## 3. Структура Проекта
 
 ```
 shelfie-tui/
 ├── Cargo.toml
-├── migrations/              # SQL-миграции
+├── lefthook.yml              # pre-commit: fmt, clippy, test
+├── package.json              # lefthook как dev-зависимость
+├── migrations/               # SQL-миграции (0001–0008)
 ├── src/
 │   ├── main.rs
-│   ├── app.rs               # AppState + event-loop
+│   ├── app.rs                # AppState + event-loop
 │   ├── error.rs
-│   ├── config.rs            # Конфигурация приложения (тема, настройки)
-│   ├── db/                  # models.rs, queries.rs
-│   ├── provider/            # film_ru, deezer, open_library, igdb, musicbrainz
-│   ├── tui/
+│   ├── config.rs             # Конфигурация (пока пустой)
+│   ├── db/
 │   │   ├── mod.rs
-│   │   ├── state.rs         # UiState, ListItem, DetailData, хоткеи
-│   │   ├── theme.rs         # Theme palette + style-хелперы
-│   │   ├── components/      # scrollbar, modal_frame
-│   │   └── screens/
-│   │       ├── mod.rs
-│   │       ├── library/     # mod.rs (оркестр), movie.rs, cd.rs
-│   │       ├── detail/      # mod.rs (оркестр), movie.rs, cd.rs, helpers.rs
-│   │       └── add_item.rs
-│   └── config.rs
-└── assets/i18n/             # ru.json, en.json
+│   │   ├── models.rs         # LibraryItem, MovieDetails, CdDetails, GameDetails, UserItem
+│   │   └── queries.rs        # CRUD-запросы
+│   ├── provider/
+│   │   ├── mod.rs            # SearchResult, MovieData, CdData, GameData
+│   │   ├── film_ru.rs        # film.ru HTML-скрейпинг (поиск + детали)
+│   │   ├── deezer.rs         # Deezer JSON API (поиск + детали)
+│   │   └── wikipedia.rs      # Wikipedia HTML-скрейпинг (поиск + детали для игр)
+│   └── tui/
+│       ├── mod.rs
+│       ├── state.rs          # UiState, ListItem, DetailData, ItemType, константы
+│       ├── theme.rs          # Theme palette + ThemeName (FromStr)
+│       ├── components/       # scrollbar, modal_frame
+│       └── screens/
+│           ├── mod.rs
+│           ├── library/      # mod.rs, movie.rs, cd.rs, game.rs
+│           ├── detail/       # mod.rs, movie.rs, cd.rs, game.rs, helpers.rs
+│           ├── add_item/     # mod.rs, movie.rs, cd.rs
+│           └── help.rs
+├── tests/                    # Интеграционные тесты (termwright)
+└── scripts/                  # Shell-хуки (резерв)
 ```
 
 ## 4. Фазы
@@ -63,7 +73,7 @@ shelfie-tui/
 - [x] Репозиторий GitHub
 - [x] `cargo init`
 - [x] `Cargo.toml` с зависимостями
-- [x] SQL-миграции (свои, независимые)
+- [x] SQL-миграции
 - [x] `main.rs` — запуск TUI + обработка ошибок
 - [x] `AppState` + event-loop (выход: `q`/`Esc`)
 - [x] `.gitignore`
@@ -71,55 +81,98 @@ shelfie-tui/
 ---
 
 ### Фаза 1: MVP (Фильмы + Музыка)
-
-**1.1 БД**: свои модели (LibraryItem, MovieDetails, CdDetails, UserItem), sqlx-запросы CRUD, миграции, init при старте. ✅
-
-**1.2 Парсеры**: `film_ru.rs` (film.ru скрейпинг), `deezer.rs` (Deezer API). ✅
-
-**1.3 Визуальный дизайн**: тема Tokyo Night, emoji-иконки (🎬📖🎮🎵🔍💿⚠), скруглённые рамки, зебра-строки, скроллбар, модальные окна. ✅
-
-**1.4 Таблица**: колонки зависят от вкладки — для фильмов: Название, Год, Статус, Издание, ★; для музыки: Название, Год, Артист, Тип, ★. ✅
-
-**1.5 Добавление**: экран `add_item` (поиск → выбор → издание для фильмов), проверка дубликатов по названию+году, уведомление об ошибке. ✅
-
-**1.6 Детальный просмотр**: тип-специфичные экраны — фильмы: ● статус, ★ рейтинг, ⏱ хронометраж, 🎬 режиссёр; музыка: Лейбл, Формат, Жанры. ✅
-
-**1.7 Декомпозиция**: `library/{movie,cd}.rs` и `detail/{movie,cd}.rs` — разделение рендеринга по типам. ✅
-
-**1.8 Поддержка тем**: несколько встроенных тем (Tokyo Night, Catppuccin, Dracula), переключение в runtime через `t`. ✅
+- [x] **БД**: LibraryItem, MovieDetails, CdDetails, UserItem, sqlx CRUD
+- [x] **Парсеры**: `film_ru.rs` (HTML), `deezer.rs` (JSON API)
+- [x] **Дизайн**: Tokyo Night, emoji (🎬📖🎮🎵), скруглённые рамки, скроллбар
+- [x] **Таблица**: колонки по типам (фильмы: Название, Год, Статус, Издание, ★; музыка: Название, Год, Артист, Тип, ★)
+- [x] **Добавление**: поиск → выбор → пикер издания/платформы, проверка дубликатов
+- [x] **Детали**: тип-специфичные экраны, статус, рейтинг, описания
+- [x] **Декомпозиция**: `library/{movie,cd}.rs`, `detail/{movie,cd}.rs`
+- [x] **Темы**: Tokyo Night, Catppuccin, Dracula, переключение `t`
+- [x] **ItemType enum**: Movie, Book, Game, Cd — замена строковых литералов
+- [x] **FromStr trait**: реализован для ItemType и ThemeName
+- [x] **Clippy**: все warnings в src/ исправлены
+- [x] **Pre-commit**: lefthook (cargo fmt → clippy → test)
 
 ---
 
 ### Фаза 2: Alpha (Книги + Игры)
 
-**2.1 Книги**: миграция `book_details`, модель, парсер `open_library.rs`, форма добавления, свой `library/book.rs` + `detail/book.rs`.
+**2.1 Игры**:
+- [x] Миграция `game_details` (0005), `cover_path` (0008)
+- [x] Модель `GameDetails`: platform, developer, publisher, genres, modes, cover_url, cover_path
+- [x] Парсер `wikipedia.rs`: поиск через Wikipedia API + парсинг карточки игры
+- [x] Поиск фильтруется категорией `Компьютерные_игры_по_алфавиту`
+- [x] Платформенный пикер: PC, PS3/4/5, Xbox 360/One/Series, Switch, 3DS
+- [x] Обложки: скачивание из Wikipedia, отображение в деталях
+- [x] Описание игры: первый абзац статьи
+- [x] Детальный просмотр: `detail/game.rs` (🎮 платформа, 👨‍💻 разработчик, 🏢 издатель, описание)
+- [x] Таблица игр: `library/game.rs` — колонки Название, Год, Статус, Платформа, ★
+- [x] Дубликаты: проверка по названию + платформе
 
-**2.2 Игры**: миграция `game_details`, модель, парсер `igdb.rs`, форма добавления, свой `library/game.rs` + `detail/game.rs`.
+**2.2 Книги**:
+- [ ] Миграция `book_details`
+- [ ] Модель `BookDetails`
+- [ ] Парсер `open_library.rs` или Wikipedia
+- [ ] Форма добавления
+- [ ] `library/book.rs` + `detail/book.rs`
 
-**2.3 TUI**: все 4 вкладки активны, фильтрация по формату, тип-специфичные поля в таблице и деталях.
+**2.3 TUI**:
+- [x] Все 4 вкладки активны (книги — заглушка)
+- [x] Тип-специфичные поля в таблице и деталях
 
 ---
 
 ### Фаза 3: Beta (UX)
-Мышь, тосты-уведомления (2 сек), оффлайн-режим, `config.toml`, CLI-аргументы, tracing в файл, импорт/экспорт JSON, README, юнит-тесты.
+- [ ] Мышь
+- [ ] Тосты-уведомления (2 сек)
+- [ ] Оффлайн-режим
+- [ ] `config.toml`
+- [ ] CLI-аргументы
+- [ ] tracing в файл
+- [ ] Импорт/экспорт JSON
+- [x] README
+- [x] Юнит/интеграционные тесты (61 тест, termwright)
 
 ---
 
 ### Фаза 4: Release
-CI/CD (Linux/macOS/Windows), релизные билды, пакеты (.deb/.rpm/homebrew/AUR), changelog, скриншоты, e2e-тесты.
+- [ ] CI/CD (Linux/macOS/Windows)
+- [ ] Релизные билды
+- [ ] Пакеты (.deb/.rpm/homebrew/AUR)
+- [ ] Changelog
+- [ ] Скриншоты
+- [ ] E2E-тесты
 
 ---
 
 ## 5. Модель данных
 
-```
+```sql
 library_items  (id, item_type, title, original_title, year, description, created_at, updated_at)
-movie_details  (item_id, runtime_min, countries, genres, edition_type, director)
-cd_details     (item_id, artist, album_type, label, catalog_number, cd_format, disc_count, genres, countries, deezer_id, rating, comment)
+movie_details  (item_id, runtime_min, countries, genres, edition_type, director, cover_path)
+cd_details     (item_id, artist, album_type, label, catalog_number, cd_format, disc_count, genres, countries, deezer_id, rating, comment, cover_path)
+game_details   (item_id, platform, developer, publisher, genres, modes, cover_url, cover_path)
 book_details   (item_id, isbn, authors, publisher, pages, language, book_format)
-game_details   (item_id, platform, developer, publisher, genres, modes)
 user_item      (item_id, status, rating, comment, started_at, finished_at)
 app_settings   (key, value)
+```
+
+### ItemType enum
+
+```rust
+pub enum ItemType { Movie, Book, Game, Cd }
+// as_str(), FromStr trait, is_detailed() — Movie | Cd | Game
+```
+
+### PLATFORMS
+
+```rust
+pub const PLATFORMS: [&str; 9] = [
+    "PC", "PlayStation 5", "PlayStation 4", "PlayStation 3",
+    "Xbox Series X|S", "Xbox One", "Xbox 360",
+    "Nintendo Switch", "Nintendo 3DS",
+];
 ```
 
 ## 6. Хоткеи
@@ -130,23 +183,32 @@ app_settings   (key, value)
 | `1`–`4`           | Вкладки: Movies, Books, Games, Music|
 | `↑`/`↓`, `j`/`k` | Навигация                           |
 | `Enter`           | Детальный просмотр / подтвердить    |
-| `a`               | Добавить                            |
+| `a`               | Добавить (поиск)                    |
 | `d`               | Удалить (с подтверждением)          |
 | `s`               | Изменить статус (не для музыки)     |
 | `r`               | Изменить рейтинг                    |
-| `/`               | Поиск                               |
+| `/`               | Поиск по библиотеке                 |
 | `f`               | Фильтр по статусу (не для музыки)   |
 | `F`               | Сброс фильтров                      |
-| `t`               | Сменить тему (Tokyo Night → Catppuccin → Dracula) |
+| `t`               | Сменить тему                        |
 | `PgUp`/`PgDn`     | Скролл страницами                   |
 | `Home`/`End`      | Начало / конец списка               |
 
-## 7. Статус
+## 7. Провайдеры
+
+| Тип     | Файл               | Поиск                          | Детали                       |
+|---------|--------------------|--------------------------------|------------------------------|
+| Фильмы  | `film_ru.rs`       | `film.ru/search` (HTML)        | `film.ru/movies/*` (JSON-LD) |
+| Музыка  | `deezer.rs`        | `api.deezer.com/search/album`  | `api.deezer.com/album/:id`   |
+| Игры    | `wikipedia.rs`     | `ru.wikipedia.org/w/api.php`   | `ru.wikipedia.org/wiki/*`    |
+| Книги   | — (пока нет)       | —                              | —                            |
+
+## 8. Статус
 
 - [x] Репозиторий
 - [x] План
 - [x] Фаза 0: Scaffold
-- [x] Фаза 1: MVP (фильмы + музыка, Tokyo Night, декомпозиция, темы)
-- [ ] Фаза 2: Alpha
+- [x] Фаза 1: MVP (фильмы + музыка, темы, декомпозиция)
+- [/] Фаза 2: Alpha (игры ✅, книги ❌)
 - [ ] Фаза 3: Beta
 - [ ] Фаза 4: Release

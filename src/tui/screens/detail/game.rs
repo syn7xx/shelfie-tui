@@ -30,6 +30,20 @@ pub fn build_content(
             )),
         ));
     }
+    // Developer
+    if let Some(ref dev) = d.game_developer {
+        lines.push((
+            Constraint::Length(1),
+            Line::from(Span::styled(format!("👨‍💻 {}", dev), theme.muted_style())),
+        ));
+    }
+    // Publisher
+    if let Some(ref pub_) = d.game_publisher {
+        lines.push((
+            Constraint::Length(1),
+            Line::from(Span::styled(format!("🏢 {}", pub_), theme.muted_style())),
+        ));
+    }
 
     // Spacer
     lines.push(helpers::spacer());

@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use crate::db::{
     self,
-    models::{CdDetails, MovieDetails},
+    models::{CdDetails, GameDetails, MovieDetails},
 };
 use crate::provider;
 use crate::tui::screens::{add_item, detail, help, library};
@@ -279,16 +279,20 @@ impl AppState {
     // ---- Add input ----
 
     fn input_add(&mut self, code: KeyCode) {
-        // Edition picker mode
+        // Edition / platform picker mode
         if self.ui.add_pending.is_some() {
+            let max = match ITEM_TYPES[self.ui.active_tab] {
+                ItemType::Movie => EDITIONS.len(),
+                ItemType::Game => PLATFORMS.len(),
+                _ => 1,
+            };
             match code {
                 KeyCode::Esc => {
                     self.ui.add_pending = None;
                 }
                 KeyCode::Enter => {
                     let r = self.ui.add_pending.take().unwrap();
-                    let edition = EDITIONS[self.ui.add_selected].to_string();
-                    if self.save_from_provider(&r, &edition) {
+                    if self.save_from_provider(&r, self.ui.add_selected) {
                         self.ui.screen = ActiveScreen::Library;
                         self.needs_load = true;
                     }
@@ -298,17 +302,11 @@ impl AppState {
                         self.ui.add_selected -= 1;
                     }
                 }
-                KeyCode::Down if self.ui.add_selected < 2 => {
+                KeyCode::Down if self.ui.add_selected + 1 < max => {
                     self.ui.add_selected += 1;
                 }
                 _ => {}
             }
-            return;
-        }
-
-        // Game manual add mode
-        if self.ui.active_tab == TAB_GAME {
-            self.input_add_game(code);
             return;
         }
 
@@ -325,11 +323,13 @@ impl AppState {
                     let idx = self.ui.add_selected;
                     if idx < self.ui.add_results.len() {
                         let r = self.ui.add_results[idx].clone();
-                        if ITEM_TYPES[self.ui.active_tab] == ItemType::Movie {
+                        if ITEM_TYPES[self.ui.active_tab] == ItemType::Movie
+                            || ITEM_TYPES[self.ui.active_tab] == ItemType::Game
+                        {
                             self.ui.add_pending = Some(r);
                             self.ui.add_selected = 0;
                         } else {
-                            if self.save_from_provider(&r, "") {
+                            if self.save_from_provider(&r, 0) {
                                 self.ui.screen = ActiveScreen::Library;
                                 self.needs_load = true;
                             }
@@ -385,79 +385,6 @@ impl AppState {
         }
     }
 
-    fn input_add_game(&mut self, code: KeyCode) {
-        match code {
-            KeyCode::Esc => {
-                self.ui.add_error = None;
-                self.ui.add_game_title.clear();
-                self.ui.add_game_platform_idx = 0;
-                self.ui.add_game_field = 0;
-                self.ui.screen = ActiveScreen::Library;
-            }
-            KeyCode::Tab => {
-                self.ui.add_game_field = (self.ui.add_game_field + 1) % 2;
-            }
-            KeyCode::BackTab => {
-                self.ui.add_game_field = if self.ui.add_game_field == 0 { 1 } else { 0 };
-            }
-            KeyCode::Enter => {
-                let title = self.ui.add_game_title.trim().to_string();
-                if title.is_empty() {
-                    self.ui.add_error = Some("Название не может быть пустым".into());
-                    return;
-                }
-                let platform = PLATFORMS[self.ui.add_game_platform_idx];
-                let db = self.db.clone();
-                let dup = self.rt.block_on(async {
-                    db::queries::find_duplicate_game(&db, &title, platform).await
-                });
-                if let Ok(Some(_)) = dup {
-                    self.ui.add_error =
-                        Some(format!("«{}» на {} уже есть в библиотеке", title, platform));
-                    return;
-                }
-                let db2 = self.db.clone();
-                let _ = self
-                    .rt
-                    .block_on(async { db::queries::create_game(&db2, &title, platform).await });
-                self.ui.add_error = None;
-                self.ui.add_game_title.clear();
-                self.ui.add_game_platform_idx = 0;
-                self.ui.add_game_field = 0;
-                self.ui.screen = ActiveScreen::Library;
-                self.needs_load = true;
-            }
-            KeyCode::Up => {
-                if self.ui.add_game_field == 1 && self.ui.add_game_platform_idx > 0 {
-                    self.ui.add_game_platform_idx -= 1;
-                }
-            }
-            KeyCode::Down => {
-                if self.ui.add_game_field == 1
-                    && self.ui.add_game_platform_idx < PLATFORMS.len() - 1
-                {
-                    self.ui.add_game_platform_idx += 1;
-                }
-            }
-            KeyCode::Backspace => {
-                if self.ui.add_game_field == 0 {
-                    let prev = Self::prev_char_boundary(
-                        &self.ui.add_game_title,
-                        self.ui.add_game_title.len(),
-                    );
-                    if prev < self.ui.add_game_title.len() {
-                        self.ui.add_game_title.remove(prev);
-                    }
-                }
-            }
-            KeyCode::Char(c) if self.ui.add_game_field == 0 => {
-                self.ui.add_error = None;
-                self.ui.add_game_title.push(c);
-            }
-            _ => {}
-        }
-    }
-
     fn do_provider_search(&mut self) {
         let item_type = ITEM_TYPES[self.ui.active_tab];
         let query = self.ui.add_query.clone();
@@ -470,6 +397,9 @@ impl AppState {
             ItemType::Cd => self
                 .rt
                 .block_on(async { provider::deezer::search_albums(&query).await }),
+            ItemType::Game => self
+                .rt
+                .block_on(async { provider::wikipedia::search_games(&query).await }),
             _ => Err(crate::error::AppError::Other("unsupported type".into())),
         };
 
@@ -535,6 +465,8 @@ impl AppState {
         let p = path.clone();
         let table = if item_type == ItemType::Cd {
             "cd_details"
+        } else if item_type == ItemType::Game {
+            "game_details"
         } else {
             "movie_details"
         };
@@ -544,10 +476,11 @@ impl AppState {
         });
     }
 
-    fn save_from_provider(&mut self, result: &AddResult, edition: &str) -> bool {
+    fn save_from_provider(&mut self, result: &AddResult, selection: usize) -> bool {
         match ITEM_TYPES[self.ui.active_tab] {
-            ItemType::Movie => self.save_movie(result, edition),
+            ItemType::Movie => self.save_movie(result, EDITIONS[selection]),
             ItemType::Cd => self.save_cd(result),
+            ItemType::Game => self.save_game(result, PLATFORMS[selection]),
             _ => true,
         }
     }
@@ -559,10 +492,7 @@ impl AppState {
 
         let (title, year) = match &data {
             Ok(data) => (data.title.clone(), data.year),
-            Err(_) => (
-                result.title.clone(),
-                result.year.as_deref().and_then(|s| s.parse().ok()),
-            ),
+            Err(_) => (result.title.clone(), None),
         };
 
         let dup = self
@@ -674,6 +604,77 @@ impl AppState {
         });
         if let (Ok(item), Some(url)) = (&result, &cover_url) {
             self.download_cover_and_save(url, &item.id, ItemType::Cd);
+        }
+        true
+    }
+
+    fn save_game(&mut self, result: &AddResult, platform: &str) -> bool {
+        let data = self
+            .rt
+            .block_on(async { provider::wikipedia::get_game_details(&result.url).await });
+
+        let (title, _year) = match &data {
+            Ok(data) => (data.title.clone(), data.year),
+            Err(_) => (result.title.clone(), None),
+        };
+
+        let dup = self
+            .rt
+            .block_on(async { db::queries::find_duplicate_game(&self.db, &title, platform).await });
+        if let Ok(Some(_)) = dup {
+            self.ui.add_error = Some(format!("«{}» на {} уже есть в библиотеке", title, platform));
+            return false;
+        }
+
+        match data {
+            Ok(data) => {
+                let cover_url = data.cover_url.clone();
+                let result = self.rt.block_on(async {
+                    db::queries::create_game(
+                        &self.db,
+                        &data.title,
+                        None,
+                        data.year,
+                        data.description.as_deref(),
+                        &GameDetails {
+                            item_id: String::new(),
+                            platform: Some(platform.to_string()),
+                            developer: data.developer,
+                            publisher: data.publisher,
+                            genres: None,
+                            modes: None,
+                            cover_url: data.cover_url,
+                            cover_path: None,
+                        },
+                    )
+                    .await
+                });
+                if let (Ok(item), Some(url)) = (&result, &cover_url) {
+                    self.download_cover_and_save(url, &item.id, ItemType::Game);
+                }
+            }
+            Err(_) => {
+                let _ = self.rt.block_on(async {
+                    db::queries::create_game(
+                        &self.db,
+                        &result.title,
+                        None,
+                        None,
+                        None,
+                        &GameDetails {
+                            item_id: String::new(),
+                            platform: Some(platform.to_string()),
+                            developer: None,
+                            publisher: None,
+                            genres: None,
+                            modes: None,
+                            cover_url: None,
+                            cover_path: None,
+                        },
+                    )
+                    .await
+                });
+            }
         }
         true
     }
@@ -843,10 +844,13 @@ impl AppState {
                 cd_format: cd.as_ref().and_then(|c| c.cd_format.clone()),
                 cd_genres: cd.as_ref().and_then(|c| c.genres.clone()),
                 game_platform: game.as_ref().and_then(|g| g.platform.clone()),
+                game_developer: game.as_ref().and_then(|g| g.developer.clone()),
+                game_publisher: game.as_ref().and_then(|g| g.publisher.clone()),
                 cover_path: movie
                     .as_ref()
                     .and_then(|m| m.cover_path.clone())
-                    .or_else(|| cd.as_ref().and_then(|c| c.cover_path.clone())),
+                    .or_else(|| cd.as_ref().and_then(|c| c.cover_path.clone()))
+                    .or_else(|| game.as_ref().and_then(|g| g.cover_path.clone())),
             }
         });
 

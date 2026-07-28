@@ -64,4 +64,5 @@ pub struct GameDetails {
     pub genres: Option<String>,
     pub modes: Option<String>,
     pub cover_url: Option<String>,
+    pub cover_path: Option<String>,
 }

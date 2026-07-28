@@ -1,0 +1,205 @@
+use crate::error::AppError;
+use crate::provider::{GameData, SearchResult};
+use reqwest::Client;
+
+const WIKI_BASE: &str = "https://ru.wikipedia.org";
+const UA: &str = "shelfie-tui/0.1 (https://github.com/syn7xx/shelfie-tui)";
+
+// ---- Search ----
+
+#[derive(Debug, serde::Deserialize)]
+struct WikiSearchResponse {
+    query: WikiQuery,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct WikiQuery {
+    search: Vec<WikiSearchItem>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct WikiSearchItem {
+    title: String,
+    #[allow(dead_code)]
+    pageid: u64,
+}
+
+pub async fn search_games(query: &str) -> Result<Vec<SearchResult>, AppError> {
+    let q = query.trim();
+    if q.is_empty() {
+        return Ok(vec![]);
+    }
+    let url = format!(
+        "{}/w/api.php?action=query&list=search&srsearch={}&format=json&srlimit=10",
+        WIKI_BASE,
+        urlencoding::encode(&format!("{} incategory:Компьютерные_игры_по_алфавиту", q))
+    );
+    let client = Client::builder()
+        .user_agent(UA)
+        .build()
+        .map_err(|e| AppError::Other(e.to_string()))?;
+    let resp: WikiSearchResponse = client.get(&url).send().await?.json().await?;
+
+    let results = resp
+        .query
+        .search
+        .into_iter()
+        .map(|item| {
+            let encoded_title = item.title.replace(' ', "_");
+            SearchResult {
+                title: item.title,
+                year: None,
+                url: format!("{}/wiki/{}", WIKI_BASE, encoded_title),
+                original_title: None,
+                country: None,
+            }
+        })
+        .collect();
+
+    Ok(results)
+}
+
+// ---- Detail ----
+
+pub async fn get_game_details(url: &str) -> Result<GameData, AppError> {
+    let client = Client::builder()
+        .user_agent(UA)
+        .build()
+        .map_err(|e| AppError::Other(e.to_string()))?;
+    let html = client.get(url).send().await?.text().await?;
+    parse_game_page(&html)
+}
+
+fn parse_game_page(html: &str) -> Result<GameData, AppError> {
+    use scraper::{Html, Selector};
+
+    let doc = Html::parse_document(html);
+
+    // Title from h1 — strip "(игра)" / "(компьютерная игра)" suffix
+    let title_sel = Selector::parse("h1#firstHeading").unwrap();
+    let raw_title = doc
+        .select(&title_sel)
+        .next()
+        .map(|el| el.text().collect::<String>().trim().to_string())
+        .unwrap_or_else(|| "Unknown".to_string());
+    let title = strip_wiki_suffix(&raw_title);
+
+    // Description: first meaningful paragraph. Try multiple selectors for
+    // compatibility with different Wikipedia skins.
+    let desc_selectors = [
+        "div.mw-parser-output > p",
+        "div.mw-parser-output p",
+        "#mw-content-text p",
+    ];
+    let mut description = None;
+    for sel in &desc_selectors {
+        if let Ok(content_sel) = Selector::parse(sel) {
+            description = doc
+                .select(&content_sel)
+                .filter(|p| !p.text().collect::<String>().trim().is_empty())
+                .map(|p| p.text().collect::<String>().trim().to_string())
+                .next();
+            if description.is_some() && description.as_ref().is_some_and(|d| d.len() > 20) {
+                break;
+            }
+            description = None;
+        }
+    }
+
+    // Infobox
+    let infobox_sel = Selector::parse("table.infobox").unwrap();
+    let row_sel = Selector::parse("tr").unwrap();
+    let th_sel = Selector::parse("th").unwrap();
+    let td_sel = Selector::parse("td").unwrap();
+    let img_sel = Selector::parse("img").unwrap();
+
+    let mut developer = None;
+    let mut publisher = None;
+    let mut year = None;
+    let mut cover_url = None;
+
+    if let Some(infobox) = doc.select(&infobox_sel).next() {
+        // Cover image — use src (thumbnail is fine for TUI)
+        if let Some(img) = infobox.select(&img_sel).next() {
+            cover_url = img.value().attr("src").map(resolve_url);
+        }
+
+        // Parse rows: <th>key</th> <td>value</td>
+        for row in infobox.select(&row_sel) {
+            let th_text = row
+                .select(&th_sel)
+                .next()
+                .map(|th| th.text().collect::<String>().trim().to_string());
+
+            let td_text = row
+                .select(&td_sel)
+                .next()
+                .map(|td| td.text().collect::<String>().trim().to_string());
+
+            match th_text.as_deref() {
+                Some("Разработчик") | Some("Разработчики") => {
+                    developer = td_text;
+                }
+                Some("Издатель") | Some("Издатели") => {
+                    publisher = td_text;
+                }
+                Some("Дата выпуска") | Some("Дата анонса") | Some("Даты выпуска") =>
+                {
+                    year = td_text.as_ref().and_then(|t| extract_year(t));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    Ok(GameData {
+        title,
+        year,
+        description,
+        developer,
+        publisher,
+        cover_url,
+    })
+}
+
+fn strip_wiki_suffix(title: &str) -> String {
+    let trimmed = title.trim();
+    // Find the last parenthetical disambiguation group
+    if let Some(open) = trimmed.rfind('(') {
+        if let Some(close) = trimmed[open..].find(')') {
+            let inner = trimmed[open + 1..open + close].trim();
+            let is_game_suffix = inner.starts_with("игра")
+                || inner.starts_with("компьютерная игра")
+                || inner.starts_with("серия игр")
+                || inner.starts_with("компьютерные игры");
+            if is_game_suffix {
+                return trimmed[..open].trim().to_string();
+            }
+        }
+    }
+    trimmed.to_string()
+}
+
+fn extract_year(text: &str) -> Option<i32> {
+    // Find first 4-digit group that looks like a year
+    for word in text.split(|c: char| !c.is_ascii_alphanumeric()) {
+        if word.len() == 4 && word.chars().all(|c| c.is_ascii_digit()) {
+            if let Ok(y) = word.parse::<i32>() {
+                if (1950..=2030).contains(&y) {
+                    return Some(y);
+                }
+            }
+        }
+    }
+    None
+}
+
+fn resolve_url(src: &str) -> String {
+    if src.starts_with("//") {
+        format!("https:{src}")
+    } else if src.starts_with('/') {
+        format!("{WIKI_BASE}{src}")
+    } else {
+        src.to_string()
+    }
+}

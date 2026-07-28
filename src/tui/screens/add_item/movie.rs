@@ -1,5 +1,5 @@
 use crate::tui::components;
-use crate::tui::state::UiState;
+use crate::tui::state::{TAB_GAME, UiState};
 use crate::tui::theme::Theme;
 use ratatui::{
     Frame,
@@ -13,7 +13,14 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.border_style())
-        .title(" 🎬 Добавление фильма (Esc: отмена) ")
+        .title({
+            let emoji = if state.active_tab == TAB_GAME {
+                "🎮"
+            } else {
+                "🎬"
+            };
+            format!(" {} Поиск (Esc: отмена) ", emoji)
+        })
         .title_style(theme.header_style());
     let inner = block.inner(area);
     f.render_widget(block, area);
@@ -130,14 +137,21 @@ fn render_results(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
     }
 }
 
-/// Edition type picker — shown after selecting a movie from search results.
-pub fn render_edition_picker(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
+/// Generic picker — used for movie edition type and game platform selection.
+pub fn render_picker(
+    f: &mut Frame,
+    state: &UiState,
+    theme: &Theme,
+    area: Rect,
+    title: &str,
+    items: &[&str],
+) {
     let pending = state.add_pending.as_ref().unwrap();
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.border_style())
-        .title(" 💿 Тип издания ")
+        .title(title)
         .title_style(theme.header_style());
     let inner = block.inner(area);
     f.render_widget(block, area);
@@ -151,7 +165,7 @@ pub fn render_edition_picker(f: &mut Frame, state: &UiState, theme: &Theme, area
         .split(inner);
 
     let mut info = format!(
-        "Фильм: {} ({})",
+        "{} ({})",
         pending.title,
         pending.year.as_deref().unwrap_or("-")
     );
@@ -161,8 +175,7 @@ pub fn render_edition_picker(f: &mut Frame, state: &UiState, theme: &Theme, area
     }
     f.render_widget(Paragraph::new(info).style(theme.header_style()), chunks[0]);
 
-    let editions = &crate::tui::state::EDITIONS;
-    let items: Vec<RListItem> = editions
+    let list_items: Vec<RListItem> = items
         .iter()
         .enumerate()
         .map(|(i, e)| {
@@ -179,7 +192,8 @@ pub fn render_edition_picker(f: &mut Frame, state: &UiState, theme: &Theme, area
             RListItem::new(label).style(style)
         })
         .collect();
-    f.render_widget(List::new(items), chunks[1]);
+
+    f.render_widget(List::new(list_items), chunks[1]);
 
     let hint = if let Some(ref err) = state.add_error {
         format!("⚠ {}", err)

@@ -34,7 +34,7 @@ impl ItemType {
     }
 
     pub fn is_detailed(&self) -> bool {
-        matches!(self, Self::Movie | Self::Cd)
+        matches!(self, Self::Movie | Self::Cd | Self::Game)
     }
 }
 
@@ -56,10 +56,6 @@ pub struct UiState {
     pub add_searched: bool,
     pub add_pending: Option<AddResult>,
     pub add_error: Option<String>,
-    // Game manual add
-    pub add_game_field: usize,
-    pub add_game_title: String,
-    pub add_game_platform_idx: usize,
     // Detail view
     pub detail_id: String,
     pub detail_rating_input: bool,
@@ -103,6 +99,8 @@ pub struct DetailData {
     pub cd_genres: Option<String>,
     // Game-specific
     pub game_platform: Option<String>,
+    pub game_developer: Option<String>,
+    pub game_publisher: Option<String>,
     pub cover_path: Option<String>,
 }
 
@@ -139,9 +137,6 @@ impl Default for UiState {
             add_searched: false,
             add_pending: None,
             add_error: None,
-            add_game_field: 0,
-            add_game_title: String::new(),
-            add_game_platform_idx: 0,
             detail_id: String::new(),
             detail_rating_input: false,
             detail_rating_val: String::new(),
@@ -165,7 +160,8 @@ pub const STATUS_FILTER_LABELS: [&str; 5] = ["все", "план", "смотрю
 
 pub const EDITIONS: [&str; 3] = ["DVD", "Blu-ray", "4K UHD"];
 
-pub const PLATFORMS: [&str; 8] = [
+pub const PLATFORMS: [&str; 9] = [
+    "PC",
     "PlayStation 5",
     "PlayStation 4",
     "PlayStation 3",

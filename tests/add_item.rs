@@ -22,7 +22,7 @@ fn test_add_screen_empty() {
     let state = UiState::default();
     let theme = common::make_theme();
     let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
-    assert!(text.contains("Добавление"), "add title");
+    assert!(text.contains("Поиск"), "add title");
     assert!(text.contains("▸ _"), "cursor placeholder");
     assert!(text.contains("Enter: искать"), "search hint");
     assert!(text.contains("Esc: отмена"), "cancel hint");

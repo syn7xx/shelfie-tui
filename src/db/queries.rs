@@ -263,19 +263,33 @@ pub async fn find_duplicate_game(
 pub async fn create_game(
     pool: &SqlitePool,
     title: &str,
-    platform: &str,
+    original_title: Option<&str>,
+    year: Option<i32>,
+    description: Option<&str>,
+    details: &GameDetails,
 ) -> Result<LibraryItem, sqlx::Error> {
     let id = Uuid::new_v4().to_string();
 
-    sqlx::query("INSERT INTO library_items (id, item_type, title) VALUES (?1, 'game', ?2)")
+    sqlx::query(
+        "INSERT INTO library_items (id, item_type, title, original_title, year, description) VALUES (?1, 'game', ?2, ?3, ?4, ?5)"
+    )
         .bind(&id)
         .bind(title)
+        .bind(original_title)
+        .bind(year)
+        .bind(description)
         .execute(pool)
         .await?;
 
-    sqlx::query("INSERT INTO game_details (item_id, platform) VALUES (?1, ?2)")
+    sqlx::query(
+        "INSERT INTO game_details (item_id, platform, developer, publisher, cover_url, cover_path) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
+    )
         .bind(&id)
-        .bind(platform)
+        .bind(&details.platform)
+        .bind(&details.developer)
+        .bind(&details.publisher)
+        .bind(&details.cover_url)
+        .bind(&details.cover_path)
         .execute(pool)
         .await?;
 

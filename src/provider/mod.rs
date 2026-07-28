@@ -1,5 +1,6 @@
 pub mod deezer;
 pub mod film_ru;
+pub mod wikipedia;
 
 #[derive(Debug, Clone)]
 pub struct SearchResult {
@@ -34,5 +35,15 @@ pub struct CdData {
     pub deezer_id: Option<i64>,
     #[allow(dead_code)]
     pub track_count: Option<i32>,
+    pub cover_url: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct GameData {
+    pub title: String,
+    pub year: Option<i32>,
+    pub description: Option<String>,
+    pub developer: Option<String>,
+    pub publisher: Option<String>,
     pub cover_url: Option<String>,
 }
