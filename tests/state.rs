@@ -1,7 +1,7 @@
 mod common;
 
 use shelfie_tui::tui::{
-    state::{self, ActiveScreen, UiState},
+    state::{self, ActiveScreen, ItemType, UiState},
     theme::ThemeName,
 };
 
@@ -100,10 +100,10 @@ fn test_tab_names() {
 
 #[test]
 fn test_item_types_match_tabs() {
-    assert_eq!(state::ITEM_TYPES[0], "movie");
-    assert_eq!(state::ITEM_TYPES[1], "book");
-    assert_eq!(state::ITEM_TYPES[2], "game");
-    assert_eq!(state::ITEM_TYPES[3], "cd");
+    assert_eq!(state::ITEM_TYPES[0], ItemType::Movie);
+    assert_eq!(state::ITEM_TYPES[1], ItemType::Book);
+    assert_eq!(state::ITEM_TYPES[2], ItemType::Game);
+    assert_eq!(state::ITEM_TYPES[3], ItemType::Cd);
 }
 
 // ═══════════════════════════════════════════════════════════════════

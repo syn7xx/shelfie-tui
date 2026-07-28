@@ -10,8 +10,8 @@ use crate::db::{
 use crate::provider;
 use crate::tui::screens::{add_item, detail, help, library};
 use crate::tui::state::{
-    ActiveScreen, AddResult, DetailData, EDITIONS, ITEM_TYPES, ListItem, PLATFORMS, STATUS_FILTERS,
-    TAB_CD, TAB_GAME, TAB_MOVIE, UiState, latin_key,
+    ActiveScreen, AddResult, DetailData, EDITIONS, ITEM_TYPES, ItemType, ListItem, PLATFORMS,
+    STATUS_FILTERS, TAB_CD, TAB_GAME, TAB_MOVIE, UiState, latin_key,
 };
 use crate::tui::theme::{Theme, ThemeName};
 
@@ -90,7 +90,7 @@ impl AppState {
         let results = self
             .rt
             .block_on(async {
-                db::queries::list_items(&self.db, Some(item_type), status, search).await
+                db::queries::list_items(&self.db, Some(item_type.as_str()), status, search).await
             })
             .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
 
@@ -328,7 +328,7 @@ impl AppState {
                     let idx = self.ui.add_selected;
                     if idx < self.ui.add_results.len() {
                         let r = self.ui.add_results[idx].clone();
-                        if ITEM_TYPES[self.ui.active_tab] == "movie" {
+                        if ITEM_TYPES[self.ui.active_tab] == ItemType::Movie {
                             self.ui.add_pending = Some(r);
                             self.ui.add_selected = 0;
                         } else {
@@ -469,10 +469,10 @@ impl AppState {
         self.ui.add_searching = true;
 
         let results = match item_type {
-            "movie" => self
+            ItemType::Movie => self
                 .rt
                 .block_on(async { provider::film_ru::search(&query).await }),
-            "cd" => self
+            ItemType::Cd => self
                 .rt
                 .block_on(async { provider::deezer::search_albums(&query).await }),
             _ => Err(crate::error::AppError::Other("unsupported type".into())),
@@ -498,7 +498,7 @@ impl AppState {
             .unwrap_or_default();
     }
 
-    fn download_cover_and_save(&self, cover_url: &str, item_id: &str, item_type: &str) {
+    fn download_cover_and_save(&self, cover_url: &str, item_id: &str, item_type: ItemType) {
         let client = match reqwest::blocking::Client::builder()
             .user_agent("shelfie-tui/0.1")
             .build()
@@ -525,14 +525,20 @@ impl AppState {
             Ok(b) => b,
             Err(_) => return,
         };
-        let path = format!("{}/covers/{}/{}.{}", self.data_dir, item_type, item_id, ext);
+        let path = format!(
+            "{}/covers/{}/{}.{}",
+            self.data_dir,
+            item_type.as_str(),
+            item_id,
+            ext
+        );
         if std::fs::write(&path, &bytes).is_err() {
             return;
         }
         let db = self.db.clone();
         let id = item_id.to_string();
         let p = path.clone();
-        let table = if item_type == "cd" {
+        let table = if item_type == ItemType::Cd {
             "cd_details"
         } else {
             "movie_details"
@@ -545,8 +551,8 @@ impl AppState {
 
     fn save_from_provider(&mut self, result: &AddResult, edition: &str) -> bool {
         match ITEM_TYPES[self.ui.active_tab] {
-            "movie" => self.save_movie(result, edition),
-            "cd" => self.save_cd(result),
+            ItemType::Movie => self.save_movie(result, edition),
+            ItemType::Cd => self.save_cd(result),
             _ => true,
         }
     }
@@ -595,7 +601,7 @@ impl AppState {
                     .await
                 });
                 if let (Ok(item), Some(url)) = (&result, &cover_url) {
-                    self.download_cover_and_save(url, &item.id, "movie");
+                    self.download_cover_and_save(url, &item.id, ItemType::Movie);
                 }
             }
             Err(_) => {
@@ -672,7 +678,7 @@ impl AppState {
             .await
         });
         if let (Ok(item), Some(url)) = (&result, &cover_url) {
-            self.download_cover_and_save(url, &item.id, "cd");
+            self.download_cover_and_save(url, &item.id, ItemType::Cd);
         }
         true
     }
@@ -817,7 +823,7 @@ impl AppState {
         };
 
         self.detail_data = item.map(|li| {
-            let item_type = li.item_type.clone();
+            let item_type = ItemType::from_str(&li.item_type).unwrap_or(ItemType::Movie);
             DetailData {
                 title: li.title,
                 year: li.year,

@@ -14,7 +14,7 @@ use ratatui_image::{
 };
 
 use crate::tui::components;
-use crate::tui::state::{DetailData, UiState};
+use crate::tui::state::{DetailData, ItemType, UiState};
 use crate::tui::theme::Theme;
 
 pub fn render(
@@ -50,9 +50,9 @@ pub fn render(
     }
 
     // Normal detail view
-    let title_emoji = data.map_or("🎬", |d| match d.item_type.as_str() {
-        "cd" => "💿",
-        "game" => "🎮",
+    let title_emoji = data.map_or("🎬", |d| match d.item_type {
+        ItemType::Cd => "💿",
+        ItemType::Game => "🎮",
         _ => "🎬",
     });
     let block = Block::default()
@@ -65,14 +65,14 @@ pub fn render(
     f.render_widget(block, area);
 
     if let Some(d) = data {
-        let build_lines = |d: &DetailData, width: usize| match d.item_type.as_str() {
-            "cd" => cd::build_content(d, state, theme, width),
-            "game" => game::build_content(d, state, theme, width),
+        let build_lines = |d: &DetailData, width: usize| match d.item_type {
+            ItemType::Cd => cd::build_content(d, state, theme, width),
+            ItemType::Game => game::build_content(d, state, theme, width),
             _ => movie::build_content(d, state, theme, width),
         };
 
         // For movies and CDs with covers, split horizontally: [cover | text]
-        if (d.item_type == "movie" || d.item_type == "cd") && d.cover_path.is_some() {
+        if d.item_type.is_detailed() && d.cover_path.is_some() {
             let columns = Layout::default()
                 .direction(Direction::Horizontal)
                 .constraints([
@@ -95,7 +95,7 @@ pub fn render(
                 &cover_area,
                 cover_picker,
                 cover_protocol,
-                &d.item_type,
+                d.item_type,
             );
 
             // Text content next to cover, fixed width
@@ -135,7 +135,7 @@ fn render_cover(
     area: &Rect,
     _picker: &mut Option<Picker>,
     protocol: &mut Option<StatefulProtocol>,
-    item_type: &str,
+    item_type: ItemType,
 ) {
     let protocol = match protocol {
         Some(p) => p,
@@ -145,7 +145,7 @@ fn render_cover(
         }
     };
 
-    let resize = if item_type == "movie" {
+    let resize = if item_type == ItemType::Movie {
         Resize::Scale(Some(FilterType::Triangle))
     } else {
         Resize::Fit(Some(FilterType::Triangle))

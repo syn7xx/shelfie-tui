@@ -2,7 +2,7 @@
 #![allow(dead_code)]
 
 use ratatui::{Terminal, backend::TestBackend, buffer::Buffer, layout::Position};
-use shelfie_tui::tui::state::{AddResult, DetailData, ListItem};
+use shelfie_tui::tui::state::{AddResult, DetailData, ItemType, ListItem};
 
 pub const W: u16 = 120;
 pub const H: u16 = 40;
@@ -93,7 +93,7 @@ pub fn make_movie_detail() -> DetailData {
         genres: "фантастика, боевик".into(),
         director: Some("Кристофер Нолан".into()),
         edition: Some("Blu-ray".into()),
-        item_type: "movie".into(),
+        item_type: ItemType::Movie,
         cd_artist: None,
         cd_album_type: None,
         cd_label: None,
@@ -116,7 +116,7 @@ pub fn make_cd_detail() -> DetailData {
         genres: String::new(),
         director: None,
         edition: None,
-        item_type: "cd".into(),
+        item_type: ItemType::Cd,
         cd_artist: Some("Daft Punk".into()),
         cd_album_type: Some("LP".into()),
         cd_label: Some("Columbia".into()),

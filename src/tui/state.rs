@@ -1,3 +1,37 @@
+/// Type-safe item category — replaces string literals "movie"/"cd"/"game"/"book".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemType {
+    Movie,
+    Book,
+    Game,
+    Cd,
+}
+
+impl ItemType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Movie => "movie",
+            Self::Book => "book",
+            Self::Game => "game",
+            Self::Cd => "cd",
+        }
+    }
+
+    pub fn from_str(s: &str) -> Option<Self> {
+        match s {
+            "movie" => Some(Self::Movie),
+            "book" => Some(Self::Book),
+            "game" => Some(Self::Game),
+            "cd" => Some(Self::Cd),
+            _ => None,
+        }
+    }
+
+    pub fn is_detailed(&self) -> bool {
+        matches!(self, Self::Movie | Self::Cd)
+    }
+}
+
 pub struct UiState {
     pub active_tab: usize,
     pub status_filter: String,
@@ -54,7 +88,7 @@ pub struct DetailData {
     pub genres: String,
     pub director: Option<String>,
     pub edition: Option<String>,
-    pub item_type: String,
+    pub item_type: ItemType,
     // CD-specific
     pub cd_artist: Option<String>,
     pub cd_album_type: Option<String>,
@@ -111,7 +145,12 @@ impl Default for UiState {
 }
 
 pub const TAB_NAMES: [&str; 4] = ["Фильмы", "Книги", "Игры", "Музыка"];
-pub const ITEM_TYPES: [&str; 4] = ["movie", "book", "game", "cd"];
+pub const ITEM_TYPES: [ItemType; 4] = [
+    ItemType::Movie,
+    ItemType::Book,
+    ItemType::Game,
+    ItemType::Cd,
+];
 pub const TAB_MOVIE: usize = 0;
 pub const TAB_GAME: usize = 2;
 pub const TAB_CD: usize = 3;
