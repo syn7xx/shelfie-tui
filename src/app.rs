@@ -11,7 +11,7 @@ use crate::provider;
 use crate::tui::screens::{add_item, detail, help, library};
 use crate::tui::state::{
     ActiveScreen, AddResult, DetailData, EDITIONS, ITEM_TYPES, ListItem, PLATFORMS, STATUS_FILTERS,
-    UiState, latin_key,
+    TAB_CD, TAB_GAME, TAB_MOVIE, UiState, latin_key,
 };
 use crate::tui::theme::{Theme, ThemeName};
 
@@ -205,10 +205,10 @@ impl AppState {
         match code {
             KeyCode::Char('q') => self.running = false,
             KeyCode::Esc => self.running = false,
-            KeyCode::Char('1') => self.switch_tab(0),
+            KeyCode::Char('1') => self.switch_tab(TAB_MOVIE),
             KeyCode::Char('2') => self.switch_tab(1),
-            KeyCode::Char('3') => self.switch_tab(2),
-            KeyCode::Char('4') => self.switch_tab(3),
+            KeyCode::Char('3') => self.switch_tab(TAB_GAME),
+            KeyCode::Char('4') => self.switch_tab(TAB_CD),
             KeyCode::Char('j') | KeyCode::Down => self.move_down(1),
             KeyCode::Char('k') | KeyCode::Up => self.move_up(1),
             KeyCode::Home => {
@@ -310,7 +310,7 @@ impl AppState {
         }
 
         // Game manual add mode
-        if self.ui.active_tab == 2 {
+        if self.ui.active_tab == TAB_GAME {
             self.input_add_game(code);
             return;
         }
@@ -498,7 +498,7 @@ impl AppState {
             .unwrap_or_default();
     }
 
-    fn download_cover_and_save(&self, cover_url: &str, item_id: &str) {
+    fn download_cover_and_save(&self, cover_url: &str, item_id: &str, item_type: &str) {
         let client = match reqwest::blocking::Client::builder()
             .user_agent("shelfie-tui/0.1")
             .build()
@@ -510,23 +510,36 @@ impl AppState {
             Ok(r) => r,
             Err(_) => return,
         };
+        let ext = response
+            .headers()
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|ct| match ct {
+                s if s.contains("image/jpeg") => Some("jpg"),
+                s if s.contains("image/png") => Some("png"),
+                s if s.contains("image/webp") => Some("webp"),
+                _ => None,
+            })
+            .unwrap_or("jpg");
         let bytes = match response.bytes() {
             Ok(b) => b,
             Err(_) => return,
         };
-        let path = format!("{}/covers/movie/{}.jpg", self.data_dir, item_id);
+        let path = format!("{}/covers/{}/{}.{}", self.data_dir, item_type, item_id, ext);
         if std::fs::write(&path, &bytes).is_err() {
             return;
         }
         let db = self.db.clone();
         let id = item_id.to_string();
         let p = path.clone();
+        let table = if item_type == "cd" {
+            "cd_details"
+        } else {
+            "movie_details"
+        };
         let _ = self.rt.block_on(async move {
-            sqlx::query("UPDATE movie_details SET cover_path = ?1 WHERE item_id = ?2")
-                .bind(&p)
-                .bind(&id)
-                .execute(&db)
-                .await
+            let query = format!("UPDATE {} SET cover_path = ?1 WHERE item_id = ?2", table);
+            sqlx::query(&query).bind(&p).bind(&id).execute(&db).await
         });
     }
 
@@ -582,7 +595,7 @@ impl AppState {
                     .await
                 });
                 if let (Ok(item), Some(url)) = (&result, &cover_url) {
-                    self.download_cover_and_save(url, &item.id);
+                    self.download_cover_and_save(url, &item.id, "movie");
                 }
             }
             Err(_) => {
@@ -632,7 +645,8 @@ impl AppState {
             self.ui.add_error = Some(format!("«{}» уже есть в библиотеке", data.title));
             return false;
         }
-        let _ = self.rt.block_on(async {
+        let cover_url = data.cover_url.clone();
+        let result = self.rt.block_on(async {
             db::queries::create_cd(
                 &self.db,
                 &data.title,
@@ -652,10 +666,14 @@ impl AppState {
                     deezer_id: data.deezer_id,
                     rating: None,
                     comment: None,
+                    cover_path: None,
                 },
             )
             .await
         });
+        if let (Ok(item), Some(url)) = (&result, &cover_url) {
+            self.download_cover_and_save(url, &item.id, "cd");
+        }
         true
     }
 
@@ -724,7 +742,7 @@ impl AppState {
                 self.needs_load = true;
             }
             KeyCode::Char('s') => {
-                if self.ui.active_tab == 3 {
+                if self.ui.active_tab == TAB_CD {
                     return; // CDs don't have status
                 }
                 let id = self.ui.detail_id.clone();
@@ -824,7 +842,10 @@ impl AppState {
                 cd_format: cd.as_ref().and_then(|c| c.cd_format.clone()),
                 cd_genres: cd.as_ref().and_then(|c| c.genres.clone()),
                 game_platform: game.as_ref().and_then(|g| g.platform.clone()),
-                cover_path: movie.as_ref().and_then(|m| m.cover_path.clone()),
+                cover_path: movie
+                    .as_ref()
+                    .and_then(|m| m.cover_path.clone())
+                    .or_else(|| cd.as_ref().and_then(|c| c.cover_path.clone())),
             }
         });
 
@@ -863,7 +884,7 @@ impl AppState {
     }
 
     fn cycle_filter(&mut self) {
-        if self.ui.active_tab == 3 {
+        if self.ui.active_tab == TAB_CD {
             return; // CDs don't have status
         }
         if let Some(pos) = STATUS_FILTERS

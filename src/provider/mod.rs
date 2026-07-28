@@ -34,4 +34,5 @@ pub struct CdData {
     pub deezer_id: Option<i64>,
     #[allow(dead_code)]
     pub track_count: Option<i32>,
+    pub cover_url: Option<String>,
 }

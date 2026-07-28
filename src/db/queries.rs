@@ -116,7 +116,6 @@ pub async fn get_movie_details(
         .await
 }
 
-#[allow(dead_code)]
 pub async fn get_cd_details(
     pool: &SqlitePool,
     item_id: &str,
@@ -221,7 +220,7 @@ pub async fn create_cd(
         .await?;
 
     sqlx::query(
-        "INSERT INTO cd_details (item_id, artist, album_type, label, catalog_number, cd_format, disc_count, genres, countries, deezer_id, rating, comment) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"
+        "INSERT INTO cd_details (item_id, artist, album_type, label, catalog_number, cd_format, disc_count, genres, countries, deezer_id, rating, comment, cover_path) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)"
     )
         .bind(&id)
         .bind(&details.artist)
@@ -235,6 +234,7 @@ pub async fn create_cd(
         .bind(details.deezer_id)
         .bind(details.rating)
         .bind(&details.comment)
+        .bind(&details.cover_path)
         .execute(pool)
         .await?;
 

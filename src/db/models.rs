@@ -52,6 +52,7 @@ pub struct CdDetails {
     pub deezer_id: Option<i64>,
     pub rating: Option<i32>,
     pub comment: Option<String>,
+    pub cover_path: Option<String>,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]

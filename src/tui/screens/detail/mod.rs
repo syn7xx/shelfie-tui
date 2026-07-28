@@ -9,7 +9,9 @@ use ratatui::{
     style::{Color, Style},
     widgets::{Block, BorderType, Borders, Paragraph},
 };
-use ratatui_image::{StatefulImage, picker::Picker, protocol::StatefulProtocol};
+use ratatui_image::{
+    FilterType, Resize, StatefulImage, picker::Picker, protocol::StatefulProtocol,
+};
 
 use crate::tui::components;
 use crate::tui::state::{DetailData, UiState};
@@ -63,8 +65,14 @@ pub fn render(
     f.render_widget(block, area);
 
     if let Some(d) = data {
-        // For movies with covers, split horizontally: [cover | text]
-        if d.item_type == "movie" && d.cover_path.is_some() {
+        let build_lines = |d: &DetailData, width: usize| match d.item_type.as_str() {
+            "cd" => cd::build_content(d, state, theme, width),
+            "game" => game::build_content(d, state, theme, width),
+            _ => movie::build_content(d, state, theme, width),
+        };
+
+        // For movies and CDs with covers, split horizontally: [cover | text]
+        if (d.item_type == "movie" || d.item_type == "cd") && d.cover_path.is_some() {
             let columns = Layout::default()
                 .direction(Direction::Horizontal)
                 .constraints([
@@ -87,11 +95,12 @@ pub fn render(
                 &cover_area,
                 cover_picker,
                 cover_protocol,
+                &d.item_type,
             );
 
             // Text content next to cover, fixed width
             let inner_width = columns[2].width as usize;
-            let lines = movie::build_content(d, state, theme, inner_width);
+            let lines = build_lines(d, inner_width);
             let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();
             let chunks = Layout::default().constraints(constraints).split(columns[2]);
             for (i, (_, line)) in lines.iter().enumerate() {
@@ -101,13 +110,7 @@ pub fn render(
             }
         } else {
             let inner_width = inner.width as usize;
-
-            // Dispatch to type-specific content builder
-            let lines = match d.item_type.as_str() {
-                "cd" => cd::build_content(d, state, theme, inner_width),
-                "game" => game::build_content(d, state, theme, inner_width),
-                _ => movie::build_content(d, state, theme, inner_width),
-            };
+            let lines = build_lines(d, inner_width);
 
             let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();
             let chunks = Layout::default().constraints(constraints).split(inner);
@@ -132,17 +135,22 @@ fn render_cover(
     area: &Rect,
     _picker: &mut Option<Picker>,
     protocol: &mut Option<StatefulProtocol>,
+    item_type: &str,
 ) {
     let protocol = match protocol {
         Some(p) => p,
         None => {
-            // Fallback: placeholder with text
             render_cover_placeholder(f, area);
             return;
         }
     };
 
-    let image = StatefulImage::default();
+    let resize = if item_type == "movie" {
+        Resize::Scale(Some(FilterType::Triangle))
+    } else {
+        Resize::Fit(Some(FilterType::Triangle))
+    };
+    let image = StatefulImage::default().resize(resize);
     f.render_stateful_widget(image, *area, protocol);
 }
 

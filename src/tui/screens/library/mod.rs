@@ -10,7 +10,9 @@ use ratatui::{
 };
 
 use crate::tui::components;
-use crate::tui::state::{ListItem, STATUS_FILTER_LABELS, STATUS_FILTERS, TAB_NAMES, UiState};
+use crate::tui::state::{
+    ListItem, STATUS_FILTER_LABELS, STATUS_FILTERS, TAB_CD, TAB_GAME, TAB_NAMES, UiState,
+};
 use crate::tui::theme::Theme;
 
 const TAB_EMOJI: [&str; 4] = ["🎬", "📖", "🎮", "🎵"];
@@ -94,8 +96,8 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
 
     // Dispatch to type-specific table builder
     let (header, rows, widths) = match state.active_tab {
-        2 => game::build_table(&visible, selected, theme),
-        3 => cd::build_table(&visible, selected, theme),
+        TAB_GAME => game::build_table(&visible, selected, theme),
+        TAB_CD => cd::build_table(&visible, selected, theme),
         _ => movie::build_table(&visible, selected, theme),
     };
 
@@ -129,7 +131,7 @@ fn render_status_bar(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) 
             .unwrap_or(0);
         let filter_label = STATUS_FILTER_LABELS[filter_idx];
 
-        if state.active_tab == 3 {
+        if state.active_tab == TAB_CD {
             format!(
                 " q:выход  /:поиск  a:добавить  ?:справка   ║   1-4:вкладки  j/k:нав  Enter:детали"
             )

@@ -58,26 +58,7 @@ pub struct Theme {
 
 impl Default for Theme {
     fn default() -> Self {
-        Self {
-            // Tokyo Night palette
-            bg: Color::Rgb(26, 27, 38),
-            surface: Color::Rgb(36, 40, 59),
-            fg: Color::Rgb(192, 202, 245),
-            muted: Color::Rgb(86, 95, 137),
-            border: Color::Rgb(59, 66, 97),
-            accent_movie: Color::Rgb(255, 158, 100),
-            accent_book: Color::Rgb(122, 162, 247),
-            accent_game: Color::Rgb(158, 206, 106),
-            accent_music: Color::Rgb(187, 154, 247),
-            status_planned: Color::Rgb(122, 162, 247),
-            status_in_progress: Color::Rgb(224, 175, 104),
-            status_done: Color::Rgb(158, 206, 106),
-            status_dropped: Color::Rgb(86, 95, 137),
-            selected_bg: Color::Rgb(54, 74, 130),
-            tab_inactive: Color::Rgb(86, 95, 137),
-            error: Color::Rgb(247, 118, 142),
-            row_alt_bg: Color::Rgb(30, 30, 46),
-        }
+        Self::tokyo_night()
     }
 }
 

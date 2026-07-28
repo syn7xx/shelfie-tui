@@ -112,6 +112,9 @@ impl Default for UiState {
 
 pub const TAB_NAMES: [&str; 4] = ["Фильмы", "Книги", "Игры", "Музыка"];
 pub const ITEM_TYPES: [&str; 4] = ["movie", "book", "game", "cd"];
+pub const TAB_MOVIE: usize = 0;
+pub const TAB_GAME: usize = 2;
+pub const TAB_CD: usize = 3;
 pub const STATUS_FILTERS: [&str; 5] = ["all", "planned", "in_progress", "done", "dropped"];
 pub const STATUS_FILTER_LABELS: [&str; 5] = ["все", "план", "смотрю", "готово", "брошено"];
 
