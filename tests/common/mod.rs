@@ -141,3 +141,12 @@ pub fn make_add_results() -> Vec<AddResult> {
         },
     ]
 }
+
+/// Set up a temporary SQLite database with all migrations applied.
+/// Returns the pool and the TempDir (kept alive to prevent cleanup).
+pub async fn setup_db() -> (sqlx::SqlitePool, tempfile::TempDir) {
+    let tmp = tempfile::tempdir().unwrap();
+    let path = tmp.path().join("test.db");
+    let pool = shelfie_tui::db::init(path.to_str().unwrap()).await.unwrap();
+    (pool, tmp)
+}

@@ -309,3 +309,32 @@ fn extract_image_url(v: &serde_json::Value) -> Option<String> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_extract_image_url_from_string() {
+        let v = serde_json::Value::String("https://example.com/poster.jpg".into());
+        assert_eq!(
+            extract_image_url(&v),
+            Some("https://example.com/poster.jpg".into())
+        );
+    }
+
+    #[test]
+    fn test_extract_image_url_from_object() {
+        let v = serde_json::json!({"url": "https://example.com/poster.jpg"});
+        assert_eq!(
+            extract_image_url(&v),
+            Some("https://example.com/poster.jpg".into())
+        );
+    }
+
+    #[test]
+    fn test_extract_image_url_none() {
+        let v = serde_json::Value::Null;
+        assert_eq!(extract_image_url(&v), None);
+    }
+}
