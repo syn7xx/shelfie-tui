@@ -1,4 +1,7 @@
+pub mod cd;
+pub mod game;
 pub mod models;
+pub mod movie;
 pub mod queries;
 
 use sqlx::sqlite::SqlitePoolOptions;

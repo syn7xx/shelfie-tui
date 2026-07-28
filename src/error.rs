@@ -1,7 +1,6 @@
 use thiserror::Error;
 
 #[derive(Error, Debug)]
-#[allow(dead_code)]
 pub enum AppError {
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),

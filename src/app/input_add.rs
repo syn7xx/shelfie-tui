@@ -1,0 +1,156 @@
+use crossterm::event::KeyCode;
+
+use crate::items;
+use crate::tui::state::{ActiveScreen, EDITIONS, ITEM_TYPES, ItemType, PLATFORMS};
+
+use super::AppState;
+
+impl AppState {
+    pub(super) fn input_add(&mut self, code: KeyCode) {
+        // Edition / platform picker mode
+        if self.ui.add_pending.is_some() {
+            let max = match ITEM_TYPES[self.ui.active_tab] {
+                ItemType::Movie => EDITIONS.len(),
+                ItemType::Game => PLATFORMS.len(),
+                _ => 1,
+            };
+            match code {
+                KeyCode::Esc => {
+                    self.ui.add_pending = None;
+                }
+                KeyCode::Enter => {
+                    let r = self.ui.add_pending.take().unwrap();
+                    let item_type = ITEM_TYPES[self.ui.active_tab];
+                    match items::save_from_provider(
+                        &self.db,
+                        &self.rt,
+                        &self.data_dir,
+                        item_type,
+                        &r,
+                        self.ui.add_selected,
+                    ) {
+                        Ok(()) => {
+                            self.ui.screen = ActiveScreen::Library;
+                            self.needs_load = true;
+                        }
+                        Err(msg) => {
+                            self.ui.add_error = Some(msg);
+                        }
+                    }
+                }
+                KeyCode::Up => {
+                    if self.ui.add_selected > 0 {
+                        self.ui.add_selected -= 1;
+                    }
+                }
+                KeyCode::Down if self.ui.add_selected + 1 < max => {
+                    self.ui.add_selected += 1;
+                }
+                _ => {}
+            }
+            return;
+        }
+
+        match code {
+            KeyCode::Esc => {
+                self.ui.add_error = None;
+                self.ui.screen = ActiveScreen::Library;
+            }
+            KeyCode::Enter => {
+                if self.ui.add_searching {
+                    return;
+                }
+                if !self.ui.add_results.is_empty() {
+                    let idx = self.ui.add_selected;
+                    if idx < self.ui.add_results.len() {
+                        let r = self.ui.add_results[idx].clone();
+                        if ITEM_TYPES[self.ui.active_tab] == ItemType::Movie
+                            || ITEM_TYPES[self.ui.active_tab] == ItemType::Game
+                        {
+                            self.ui.add_pending = Some(r);
+                            self.ui.add_selected = 0;
+                        } else {
+                            let item_type = ITEM_TYPES[self.ui.active_tab];
+                            match items::save_from_provider(
+                                &self.db,
+                                &self.rt,
+                                &self.data_dir,
+                                item_type,
+                                &r,
+                                0,
+                            ) {
+                                Ok(()) => {
+                                    self.ui.screen = ActiveScreen::Library;
+                                    self.needs_load = true;
+                                }
+                                Err(msg) => {
+                                    self.ui.add_error = Some(msg);
+                                }
+                            }
+                        }
+                    }
+                } else if !self.ui.add_query.is_empty() {
+                    self.do_provider_search();
+                }
+            }
+            KeyCode::Up => {
+                if self.ui.add_selected > 0 {
+                    self.ui.add_selected -= 1;
+                    if self.ui.add_selected < self.ui.add_scroll {
+                        self.ui.add_scroll = self.ui.add_selected;
+                    }
+                }
+            }
+            KeyCode::Down => {
+                if self.ui.add_selected + 1 < self.ui.add_results.len() {
+                    self.ui.add_selected += 1;
+                    if self.ui.add_selected >= self.ui.add_scroll + 10 {
+                        self.ui.add_scroll = self.ui.add_selected.saturating_sub(9);
+                    }
+                }
+            }
+            KeyCode::Backspace => {
+                let prev = Self::prev_char_boundary(&self.ui.add_query, self.ui.add_cursor);
+                if prev < self.ui.add_cursor {
+                    self.ui.add_query.remove(prev);
+                    self.ui.add_cursor = prev;
+                }
+                self.ui.add_searched = false;
+                self.ui.add_results.clear();
+                self.ui.add_scroll = 0;
+            }
+            KeyCode::Left => {
+                self.ui.add_cursor =
+                    Self::prev_char_boundary(&self.ui.add_query, self.ui.add_cursor);
+            }
+            KeyCode::Right => {
+                self.ui.add_cursor =
+                    Self::next_char_boundary(&self.ui.add_query, self.ui.add_cursor);
+            }
+            KeyCode::Char(c) => {
+                self.ui.add_error = None;
+                self.ui.add_query.insert(self.ui.add_cursor, c);
+                self.ui.add_cursor += c.len_utf8();
+                self.ui.add_searched = false;
+                self.ui.add_results.clear();
+                self.ui.add_scroll = 0;
+            }
+            _ => {}
+        }
+    }
+
+    fn do_provider_search(&mut self) {
+        let item_type = ITEM_TYPES[self.ui.active_tab];
+        let query = self.ui.add_query.clone();
+        self.ui.add_searching = true;
+
+        let results = items::do_provider_search(&self.rt, item_type, &query);
+
+        self.ui.add_searching = false;
+        self.ui.add_searched = true;
+        self.ui.add_selected = 0;
+        self.ui.add_scroll = 0;
+
+        self.ui.add_results = results.unwrap_or_default();
+    }
+}

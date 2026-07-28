@@ -2,6 +2,7 @@ mod app;
 mod config;
 mod db;
 mod error;
+mod items;
 mod provider;
 mod tui;
 
