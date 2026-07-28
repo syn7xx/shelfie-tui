@@ -11,6 +11,8 @@ fn make_many_results(n: usize) -> Vec<AddResult> {
             title: format!("Item {}", i),
             year: Some(format!("{}", 2000 + (i % 50) as i32)),
             url: format!("https://example.com/{}", i),
+            original_title: None,
+            country: None,
         })
         .collect()
 }
@@ -79,6 +81,8 @@ fn test_add_screen_edition_picker() {
         title: "Начало".into(),
         year: Some("2010".into()),
         url: "https://film.ru/1".into(),
+        original_title: None,
+        country: None,
     });
     state.add_selected = 0;
     let theme = common::make_theme();
@@ -97,6 +101,8 @@ fn test_add_screen_edition_picker_second_selected() {
         title: "Матрица".into(),
         year: Some("1999".into()),
         url: "https://film.ru/2".into(),
+        original_title: None,
+        country: None,
     });
     state.add_selected = 1;
     let theme = common::make_theme();
@@ -113,6 +119,8 @@ fn test_add_screen_with_error() {
         title: "Начало".into(),
         year: Some("2010".into()),
         url: "https://film.ru/1".into(),
+        original_title: None,
+        country: None,
     });
     state.add_error = Some("«Начало» уже есть в библиотеке".into());
     state.add_selected = 0;

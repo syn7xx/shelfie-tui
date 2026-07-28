@@ -15,9 +15,10 @@ pub fn wrap_text(text: &str, width: usize) -> Vec<String> {
     let mut lines = Vec::new();
     let mut current = String::new();
     for word in text.split_whitespace() {
+        let word_chars = word.chars().count();
         if current.is_empty() {
             current = word.to_string();
-        } else if current.len() + 1 + word.len() <= width {
+        } else if current.chars().count() + 1 + word_chars <= width {
             current.push(' ');
             current.push_str(word);
         } else {
@@ -72,8 +73,8 @@ pub fn append_description(
 ) {
     if let Some(ref desc) = d.description {
         if !desc.is_empty() && desc != "-" {
-            let wrapped = wrap_text(desc, inner_width.saturating_sub(2));
-            for line_text in wrapped.iter().take(4) {
+            let wrapped = wrap_text(desc, inner_width);
+            for line_text in wrapped.iter() {
                 lines.push((
                     Constraint::Length(1),
                     Line::from(Span::styled(line_text.clone(), theme.muted_style())),

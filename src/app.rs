@@ -490,6 +490,8 @@ impl AppState {
                         title: r.title,
                         year: r.year,
                         url: r.url,
+                        original_title: r.original_title,
+                        country: r.country,
                     })
                     .collect()
             })

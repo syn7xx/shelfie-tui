@@ -30,7 +30,13 @@ pub async fn search_albums(query: &str) -> Result<Vec<SearchResult>, AppError> {
                 .map(|s| s.to_string());
             let url = format!("{}/album/{}", API_BASE, id);
 
-            Some(SearchResult { title, year, url })
+            Some(SearchResult {
+                title,
+                year,
+                url,
+                original_title: None,
+                country: None,
+            })
         })
         .collect();
 

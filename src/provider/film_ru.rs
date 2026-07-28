@@ -56,16 +56,39 @@ fn parse_search_html(html: &str) -> Vec<SearchResult> {
                 .filter(|s| !s.is_empty())
                 .collect();
 
-            // Последний span выглядит как "1999, драма, США" или "2014, Тайвань"
-            let year = spans
-                .last()
-                .and_then(|s| s.split(',').next())
+            // Find the span with year info (e.g. "1999, драма, США")
+            let year_span_idx = spans.iter().position(|s| {
+                s.chars().next().map_or(false, |c| c.is_ascii_digit())
+                    && s.split(',').next().map_or(false, |part| {
+                        part.trim().len() == 4 && part.trim().chars().all(|c| c.is_ascii_digit())
+                    })
+            });
+
+            let year = year_span_idx
+                .and_then(|idx| spans[idx].split(',').next())
                 .map(|y| y.trim().to_string());
+
+            // Original title: the span right before the year span
+            let original_title = year_span_idx.and_then(|idx| {
+                if idx > 0 {
+                    Some(spans[idx - 1].clone())
+                } else {
+                    None
+                }
+            });
+
+            // Country: last comma-separated part of the year span
+            let country = year_span_idx
+                .and_then(|idx| spans[idx].split(',').last())
+                .map(|c| c.trim().to_string())
+                .filter(|c| !c.is_empty());
 
             Some(SearchResult {
                 title,
                 year,
                 url: format!("{}/movies/{}", BASE_URL, slug),
+                original_title,
+                country,
             })
         })
         .collect()

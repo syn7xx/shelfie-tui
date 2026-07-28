@@ -133,11 +133,15 @@ pub fn make_add_results() -> Vec<AddResult> {
             title: "Начало".into(),
             year: Some("2010".into()),
             url: "https://film.ru/1".into(),
+            original_title: Some("Inception".into()),
+            country: Some("США".into()),
         },
         AddResult {
             title: "Начало времён".into(),
             year: Some("2009".into()),
             url: "https://film.ru/2".into(),
+            original_title: Some("Year One".into()),
+            country: Some("США".into()),
         },
     ]
 }

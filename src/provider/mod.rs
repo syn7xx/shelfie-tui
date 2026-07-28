@@ -6,6 +6,8 @@ pub struct SearchResult {
     pub title: String,
     pub year: Option<String>,
     pub url: String,
+    pub original_title: Option<String>,
+    pub country: Option<String>,
 }
 
 #[derive(Debug, Clone)]
