@@ -1,0 +1,24 @@
+# Lefthook — fast pre-commit hooks for Rust
+# Установка: lefthook install
+# Ручной запуск: lefthook run pre-commit
+
+pre-commit:
+  piped: true
+  commands:
+    # 1. Форматирование
+    fmt:
+      glob: "*.rs"
+      run: cargo fmt -- --check
+      fail_text: "cargo fmt нашел расхождения. Запусти cargo fmt."
+
+    # 2. Линтер (строгий режим для src/, ворнинги в тестах не блокируют)
+    clippy:
+      glob: "*.rs"
+      run: cargo clippy --lib --bins -- -D warnings
+      fail_text: "clippy нашел ошибки. Исправь перед коммитом."
+
+    # 3. Тесты
+    test:
+      glob: "*.rs"
+      run: cargo test
+      fail_text: "Тесты упали. Проверь cargo test."

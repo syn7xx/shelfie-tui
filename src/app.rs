@@ -2,6 +2,7 @@ use crossterm::event::{self, Event, KeyCode};
 use ratatui::{Frame, Terminal};
 use ratatui_image::{picker::Picker, protocol::StatefulProtocol};
 use std::io;
+use std::str::FromStr;
 
 use crate::db::{
     self,
@@ -37,7 +38,7 @@ impl AppState {
             .block_on(async move { db::queries::get_setting(&db_clone, "theme").await })
             .ok()
             .flatten()
-            .map(|s| ThemeName::from_str(&s))
+            .and_then(|s| ThemeName::from_str(&s).ok())
             .unwrap_or(ThemeName::TokyoNight);
         let theme = Theme::from_name(theme_name);
 
@@ -92,7 +93,7 @@ impl AppState {
             .block_on(async {
                 db::queries::list_items(&self.db, Some(item_type.as_str()), status, search).await
             })
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            .map_err(|e| io::Error::other(e.to_string()))?;
 
         self.items = results
             .into_iter()
@@ -260,18 +261,16 @@ impl AppState {
                     self.ui.screen = ActiveScreen::Detail;
                 }
             }
-            KeyCode::Enter => {
-                if self.ui.selected < self.items.len() {
-                    self.ui.detail_id = self.items[self.ui.selected].id.clone();
-                    {
-                        let id = self.ui.detail_id.clone();
-                        self.load_detail_data(&id);
-                    }
-                    self.ui.detail_rating_input = false;
-                    self.ui.detail_rating_val.clear();
-                    self.ui.detail_delete_confirm = false;
-                    self.ui.screen = ActiveScreen::Detail;
+            KeyCode::Enter if self.ui.selected < self.items.len() => {
+                self.ui.detail_id = self.items[self.ui.selected].id.clone();
+                {
+                    let id = self.ui.detail_id.clone();
+                    self.load_detail_data(&id);
                 }
+                self.ui.detail_rating_input = false;
+                self.ui.detail_rating_val.clear();
+                self.ui.detail_delete_confirm = false;
+                self.ui.screen = ActiveScreen::Detail;
             }
             _ => {}
         }
@@ -299,10 +298,8 @@ impl AppState {
                         self.ui.add_selected -= 1;
                     }
                 }
-                KeyCode::Down => {
-                    if self.ui.add_selected < 2 {
-                        self.ui.add_selected += 1;
-                    }
+                KeyCode::Down if self.ui.add_selected < 2 => {
+                    self.ui.add_selected += 1;
                 }
                 _ => {}
             }
@@ -453,11 +450,9 @@ impl AppState {
                     }
                 }
             }
-            KeyCode::Char(c) => {
-                if self.ui.add_game_field == 0 {
-                    self.ui.add_error = None;
-                    self.ui.add_game_title.push(c);
-                }
+            KeyCode::Char(c) if self.ui.add_game_field == 0 => {
+                self.ui.add_error = None;
+                self.ui.add_game_title.push(c);
             }
             _ => {}
         }
@@ -797,7 +792,7 @@ impl AppState {
             .flatten();
 
         // Load only the relevant detail table based on item type
-        let movie = if item.as_ref().map_or(false, |i| i.item_type == "movie") {
+        let movie = if item.as_ref().is_some_and(|i| i.item_type == "movie") {
             self.rt
                 .block_on(async { db::queries::get_movie_details(&self.db, id).await })
                 .ok()
@@ -805,7 +800,7 @@ impl AppState {
         } else {
             None
         };
-        let cd = if item.as_ref().map_or(false, |i| i.item_type == "cd") {
+        let cd = if item.as_ref().is_some_and(|i| i.item_type == "cd") {
             self.rt
                 .block_on(async { db::queries::get_cd_details(&self.db, id).await })
                 .ok()
@@ -813,7 +808,7 @@ impl AppState {
         } else {
             None
         };
-        let game = if item.as_ref().map_or(false, |i| i.item_type == "game") {
+        let game = if item.as_ref().is_some_and(|i| i.item_type == "game") {
             self.rt
                 .block_on(async { db::queries::get_game_details(&self.db, id).await })
                 .ok()

@@ -1,0 +1,11 @@
+{
+  "name": "shelfie-tui",
+  "private": true,
+  "description": "TUI media library manager",
+  "devDependencies": {
+    "@evilmartians/lefthook": "^2.0.0"
+  },
+  "scripts": {
+    "prepare": "lefthook install"
+  }
+}

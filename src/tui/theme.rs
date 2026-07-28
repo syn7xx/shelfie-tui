@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use ratatui::style::{Color, Modifier, Style};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -5,6 +7,18 @@ pub enum ThemeName {
     TokyoNight,
     Catppuccin,
     Dracula,
+}
+
+impl FromStr for ThemeName {
+    type Err = std::convert::Infallible;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "catppuccin" => ThemeName::Catppuccin,
+            "dracula" => ThemeName::Dracula,
+            _ => ThemeName::TokyoNight,
+        })
+    }
 }
 
 impl ThemeName {
@@ -19,14 +33,6 @@ impl ThemeName {
             ThemeName::TokyoNight => "tokyo-night",
             ThemeName::Catppuccin => "catppuccin",
             ThemeName::Dracula => "dracula",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Self {
-        match s {
-            "catppuccin" => ThemeName::Catppuccin,
-            "dracula" => ThemeName::Dracula,
-            _ => ThemeName::TokyoNight,
         }
     }
 

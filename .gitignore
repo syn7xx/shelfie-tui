@@ -1,6 +1,7 @@
 /target
 .env
 *.log
+node_modules/
 
 # dev artifacts
 docs/superpowers/

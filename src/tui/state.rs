@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 /// Type-safe item category — replaces string literals "movie"/"cd"/"game"/"book".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemType {
@@ -7,6 +9,20 @@ pub enum ItemType {
     Cd,
 }
 
+impl FromStr for ItemType {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s {
+            "movie" => Ok(Self::Movie),
+            "book" => Ok(Self::Book),
+            "game" => Ok(Self::Game),
+            "cd" => Ok(Self::Cd),
+            _ => Err(format!("unknown item type: {s}")),
+        }
+    }
+}
+
 impl ItemType {
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -14,16 +30,6 @@ impl ItemType {
             Self::Book => "book",
             Self::Game => "game",
             Self::Cd => "cd",
-        }
-    }
-
-    pub fn from_str(s: &str) -> Option<Self> {
-        match s {
-            "movie" => Some(Self::Movie),
-            "book" => Some(Self::Book),
-            "game" => Some(Self::Game),
-            "cd" => Some(Self::Cd),
-            _ => None,
         }
     }
 

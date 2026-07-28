@@ -72,43 +72,48 @@ pub fn render(
         };
 
         // For movies and CDs with covers, split horizontally: [cover | text]
-        if d.item_type.is_detailed() && d.cover_path.is_some() {
-            let columns = Layout::default()
-                .direction(Direction::Horizontal)
-                .constraints([
-                    Constraint::Ratio(1, 3),
-                    Constraint::Length(2),
-                    Constraint::Min(0),
-                ])
-                .split(inner);
+        let mut used_cover = false;
+        if let Some(ref cover_path) = d.cover_path {
+            if d.item_type.is_detailed() {
+                let columns = Layout::default()
+                    .direction(Direction::Horizontal)
+                    .constraints([
+                        Constraint::Ratio(1, 3),
+                        Constraint::Length(2),
+                        Constraint::Min(0),
+                    ])
+                    .split(inner);
 
-            // Cover image on the left with 1-cell padding
-            let cover_area = Rect {
-                x: columns[0].x + 1,
-                y: columns[0].y + 1,
-                width: columns[0].width.saturating_sub(2),
-                height: columns[0].height.saturating_sub(2),
-            };
-            render_cover(
-                f,
-                d.cover_path.as_ref().unwrap(),
-                &cover_area,
-                cover_picker,
-                cover_protocol,
-                d.item_type,
-            );
+                // Cover image on the left with 1-cell padding
+                let cover_area = Rect {
+                    x: columns[0].x + 1,
+                    y: columns[0].y + 1,
+                    width: columns[0].width.saturating_sub(2),
+                    height: columns[0].height.saturating_sub(2),
+                };
+                render_cover(
+                    f,
+                    cover_path,
+                    &cover_area,
+                    cover_picker,
+                    cover_protocol,
+                    d.item_type,
+                );
 
-            // Text content next to cover, fixed width
-            let inner_width = columns[2].width as usize;
-            let lines = build_lines(d, inner_width);
-            let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();
-            let chunks = Layout::default().constraints(constraints).split(columns[2]);
-            for (i, (_, line)) in lines.iter().enumerate() {
-                if i < chunks.len() {
-                    f.render_widget(Paragraph::new(line.clone()), chunks[i]);
+                // Text content next to cover, fixed width
+                let inner_width = columns[2].width as usize;
+                let lines = build_lines(d, inner_width);
+                let constraints: Vec<Constraint> = lines.iter().map(|(c, _)| *c).collect();
+                let chunks = Layout::default().constraints(constraints).split(columns[2]);
+                for (i, (_, line)) in lines.iter().enumerate() {
+                    if i < chunks.len() {
+                        f.render_widget(Paragraph::new(line.clone()), chunks[i]);
+                    }
                 }
+                used_cover = true;
             }
-        } else {
+        }
+        if !used_cover {
             let inner_width = inner.width as usize;
             let lines = build_lines(d, inner_width);
 

@@ -1,5 +1,7 @@
 mod common;
 
+use std::str::FromStr;
+
 use shelfie_tui::tui::{
     state::{self, ActiveScreen, ItemType, UiState},
     theme::ThemeName,
@@ -80,10 +82,13 @@ fn test_theme_next_cycles() {
 
 #[test]
 fn test_theme_from_str() {
-    assert_eq!(ThemeName::from_str("tokyo-night"), ThemeName::TokyoNight);
-    assert_eq!(ThemeName::from_str("catppuccin"), ThemeName::Catppuccin);
-    assert_eq!(ThemeName::from_str("dracula"), ThemeName::Dracula);
-    assert_eq!(ThemeName::from_str("unknown"), ThemeName::TokyoNight);
+    assert_eq!(
+        ThemeName::from_str("tokyo-night"),
+        Ok(ThemeName::TokyoNight)
+    );
+    assert_eq!(ThemeName::from_str("catppuccin"), Ok(ThemeName::Catppuccin));
+    assert_eq!(ThemeName::from_str("dracula"), Ok(ThemeName::Dracula));
+    assert_eq!(ThemeName::from_str("unknown"), Ok(ThemeName::TokyoNight));
 }
 
 // ═══════════════════════════════════════════════════════════════════

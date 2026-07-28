@@ -47,7 +47,31 @@ cargo test --test integration -- --test-threads=1
 ```bash
 git clone git@github.com:syn7xx/shelfie-tui.git
 cd shelfie-tui
+
+# Установить lefthook и активировать pre-commit проверки
+npm install
+
 cargo run
+```
+
+### Pre-commit хуки
+
+Через [lefthook](https://github.com/evilmartians/lefthook) при каждом коммите авто-запускаются:
+
+| Проверка | Команда |
+|----------|---------|
+| Форматирование | `cargo fmt -- --check` |
+| Линтер | `cargo clippy --all-targets -- -D warnings` |
+| Тесты | `cargo test` |
+
+Срабатывают только при изменении `.rs` файлов (`glob: "*.rs"`).
+
+```bash
+# ручной запуск
+npx lefthook run pre-commit
+
+# пропустить хуки разово
+LEFTHOOK=0 git commit -m "wip"
 ```
 
 ### Структура

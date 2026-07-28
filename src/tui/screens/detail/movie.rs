@@ -15,19 +15,17 @@ pub fn build_content(
     theme: &Theme,
     inner_width: usize,
 ) -> Vec<(Constraint, Line<'static>)> {
-    let mut lines: Vec<(Constraint, Line)> = Vec::new();
-
-    // Title
-    lines.push(helpers::title_line(d, theme));
-    // Year · Country · Genres
-    lines.push(subline(d, theme));
-
-    // Spacer
-    lines.push(helpers::spacer());
-
-    // -- Статус --
-    lines.push(helpers::section_header("Статус", theme));
-    lines.push(helpers::status_line(d, state, theme));
+    let mut lines: Vec<(Constraint, Line)> = vec![
+        // Title
+        helpers::title_line(d, theme),
+        // Year · Country · Genres
+        subline(d, theme),
+        // Spacer
+        helpers::spacer(),
+        // -- Статус --
+        helpers::section_header("Статус", theme),
+        helpers::status_line(d, state, theme),
+    ];
     if let Some(ref ed) = d.edition {
         lines.push((
             Constraint::Length(1),

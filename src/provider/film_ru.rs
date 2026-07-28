@@ -58,8 +58,8 @@ fn parse_search_html(html: &str) -> Vec<SearchResult> {
 
             // Find the span with year info (e.g. "1999, драма, США")
             let year_span_idx = spans.iter().position(|s| {
-                s.chars().next().map_or(false, |c| c.is_ascii_digit())
-                    && s.split(',').next().map_or(false, |part| {
+                s.chars().next().is_some_and(|c| c.is_ascii_digit())
+                    && s.split(',').next().is_some_and(|part| {
                         part.trim().len() == 4 && part.trim().chars().all(|c| c.is_ascii_digit())
                     })
             });
@@ -79,7 +79,7 @@ fn parse_search_html(html: &str) -> Vec<SearchResult> {
 
             // Country: last comma-separated part of the year span
             let country = year_span_idx
-                .and_then(|idx| spans[idx].split(',').last())
+                .and_then(|idx| spans[idx].split(',').next_back())
                 .map(|c| c.trim().to_string())
                 .filter(|c| !c.is_empty());
 

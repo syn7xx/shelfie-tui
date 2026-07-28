@@ -48,7 +48,17 @@ fn test_detail_renders_all_themes() {
     let state = UiState::default();
     let detail = common::make_movie_detail();
     for theme in &themes {
-        let text = common::draw(|f| detail::render(f, &state, Some(&detail), theme, f.area(), &mut None, &mut None));
+        let text = common::draw(|f| {
+            detail::render(
+                f,
+                &state,
+                Some(&detail),
+                theme,
+                f.area(),
+                &mut None,
+                &mut None,
+            )
+        });
         assert!(text.contains("Начало"), "detail renders in all themes");
     }
 }

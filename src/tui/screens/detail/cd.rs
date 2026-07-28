@@ -16,18 +16,16 @@ pub fn build_content(
     theme: &Theme,
     inner_width: usize,
 ) -> Vec<(Constraint, Line<'static>)> {
-    let mut lines: Vec<(Constraint, Line)> = Vec::new();
-
-    // Title
-    lines.push(helpers::title_line(d, theme));
-    // Artist · Year · Album Type
-    lines.push(cd_subline(d, theme));
-
-    // Spacer
-    lines.push(helpers::spacer());
-
-    // -- Информация --
-    lines.push(helpers::section_header("Информация", theme));
+    let mut lines: Vec<(Constraint, Line)> = vec![
+        // Title
+        helpers::title_line(d, theme),
+        // Artist · Year · Album Type
+        cd_subline(d, theme),
+        // Spacer
+        helpers::spacer(),
+        // -- Информация --
+        helpers::section_header("Информация", theme),
+    ];
     if let Some(ref label) = d.cd_label {
         lines.push((
             Constraint::Length(1),
