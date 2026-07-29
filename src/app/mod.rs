@@ -109,7 +109,7 @@ impl AppState {
                 artist: row.cd_artist,
                 album_type: row.cd_album_type,
                 platform: row.game_platform,
-                book_author: None,
+                book_author: row.book_author,
             })
             .collect();
 

@@ -1,3 +1,4 @@
+mod book;
 mod cd;
 mod game;
 mod movie;
@@ -15,6 +16,7 @@ use crate::tui::state::{
 };
 use crate::tui::theme::Theme;
 
+const TAB_BOOK: usize = 1;
 const TAB_EMOJI: [&str; 4] = ["🎬", "📖", "🎮", "🎵"];
 
 pub fn render(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Theme, area: Rect) {
@@ -98,6 +100,7 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
     let (header, rows, widths) = match state.active_tab {
         TAB_GAME => game::build_table(&visible, selected, theme),
         TAB_CD => cd::build_table(&visible, selected, theme),
+        TAB_BOOK => book::build_table(&visible, selected, theme),
         _ => movie::build_table(&visible, selected, theme),
     };
 

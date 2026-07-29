@@ -8,6 +8,7 @@ pub struct ListRow {
     pub cd_artist: Option<String>,
     pub cd_album_type: Option<String>,
     pub game_platform: Option<String>,
+    pub book_author: Option<String>,
 }
 
 // ---- List ----
@@ -24,12 +25,14 @@ pub async fn list_items(
                ui.started_at as ui_started_at, ui.finished_at as ui_finished_at,
                COALESCE(md.edition_type, cd.cd_format) as item_edition,
                cd.artist as cd_artist, cd.album_type as cd_album_type,
-               gd.platform as game_platform
+               gd.platform as game_platform,
+               bd.author as book_author
         FROM library_items li
         LEFT JOIN user_item ui ON li.id = ui.item_id
         LEFT JOIN movie_details md ON li.id = md.item_id
         LEFT JOIN cd_details cd ON li.id = cd.item_id
         LEFT JOIN game_details gd ON li.id = gd.item_id
+        LEFT JOIN book_details bd ON li.id = bd.item_id
         WHERE (?1 IS NULL OR li.item_type = ?1)
           AND (?2 IS NULL OR ui.status = ?2 OR (ui.status IS NULL AND ?2 = 'planned'))
           AND (?3 IS NULL OR li.title LIKE '%' || ?3 || '%')
@@ -72,6 +75,7 @@ pub async fn list_items(
             let cd_artist: Option<String> = row.try_get("cd_artist").ok();
             let cd_album_type: Option<String> = row.try_get("cd_album_type").ok();
             let game_platform: Option<String> = row.try_get("game_platform").ok();
+            let book_author: Option<String> = row.try_get("book_author").ok();
             ListRow {
                 item,
                 user,
@@ -79,6 +83,7 @@ pub async fn list_items(
                 cd_artist,
                 cd_album_type,
                 game_platform,
+                book_author,
             }
         })
         .collect();
