@@ -1,5 +1,6 @@
 pub mod deezer;
 pub mod film_ru;
+pub mod openlibrary;
 pub mod wikipedia;
 
 #[derive(Debug, Clone)]
@@ -45,5 +46,16 @@ pub struct GameData {
     pub description: Option<String>,
     pub developer: Option<String>,
     pub publisher: Option<String>,
+    pub cover_url: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+#[allow(dead_code)]
+pub struct BookData {
+    pub title: String,
+    pub author: Option<String>,
+    pub year: Option<i32>,
+    pub description: Option<String>,
+    pub subjects: Vec<String>,
     pub cover_url: Option<String>,
 }
