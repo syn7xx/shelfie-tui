@@ -163,6 +163,8 @@ pub async fn set_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()
 
 // ---- Re-exports (entity-specific queries moved to db/{movie,cd,game}.rs) ----
 
+#[allow(unused_imports)]
+pub use super::book::{create_book, find_duplicate_book, get_book_details};
 pub use super::cd::{create_cd, find_duplicate_cd, get_cd_details};
 pub use super::game::{create_game, find_duplicate_game, get_game_details};
 pub use super::movie::{create_movie, find_duplicate_movie, get_movie_details};

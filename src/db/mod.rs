@@ -1,3 +1,4 @@
+pub mod book;
 pub mod cd;
 pub mod game;
 pub mod models;
