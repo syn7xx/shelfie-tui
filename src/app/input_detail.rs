@@ -145,6 +145,14 @@ impl AppState {
         } else {
             None
         };
+        let book = if item.as_ref().is_some_and(|i| i.item_type == "book") {
+            self.rt
+                .block_on(async { db::queries::get_book_details(&self.db, id).await })
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
 
         self.detail_data = item.map(|li| {
             let item_type = ItemType::from_str(&li.item_type).unwrap_or(ItemType::Movie);
@@ -174,16 +182,17 @@ impl AppState {
                 game_platform: game.as_ref().and_then(|g| g.platform.clone()),
                 game_developer: game.as_ref().and_then(|g| g.developer.clone()),
                 game_publisher: game.as_ref().and_then(|g| g.publisher.clone()),
-                book_author: None,
-                book_publisher: None,
-                book_isbn: None,
-                book_pages: None,
-                book_genres: None,
+                book_author: book.as_ref().and_then(|b| b.author.clone()),
+                book_publisher: book.as_ref().and_then(|b| b.publisher.clone()),
+                book_isbn: book.as_ref().and_then(|b| b.isbn.clone()),
+                book_pages: book.as_ref().and_then(|b| b.pages),
+                book_genres: book.as_ref().and_then(|b| b.genres.clone()),
                 cover_path: movie
                     .as_ref()
                     .and_then(|m| m.cover_path.clone())
                     .or_else(|| cd.as_ref().and_then(|c| c.cover_path.clone()))
-                    .or_else(|| game.as_ref().and_then(|g| g.cover_path.clone())),
+                    .or_else(|| game.as_ref().and_then(|g| g.cover_path.clone()))
+                    .or_else(|| book.as_ref().and_then(|b| b.cover_path.clone())),
             }
         });
 
