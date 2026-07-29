@@ -52,6 +52,7 @@ pub fn make_movie_items() -> Vec<ListItem> {
             artist: None,
             album_type: None,
             platform: None,
+            book_author: None,
         },
         ListItem {
             id: "movie-2".into(),
@@ -63,6 +64,7 @@ pub fn make_movie_items() -> Vec<ListItem> {
             artist: None,
             album_type: None,
             platform: None,
+            book_author: None,
         },
     ]
 }
@@ -78,6 +80,7 @@ pub fn make_cd_items() -> Vec<ListItem> {
         artist: Some("Daft Punk".into()),
         album_type: Some("LP".into()),
         platform: None,
+        book_author: None,
     }]
 }
 
@@ -102,6 +105,11 @@ pub fn make_movie_detail() -> DetailData {
         game_platform: None,
         game_developer: None,
         game_publisher: None,
+        book_author: None,
+        book_publisher: None,
+        book_isbn: None,
+        book_pages: None,
+        book_genres: None,
         cover_path: None,
     }
 }
@@ -127,6 +135,11 @@ pub fn make_cd_detail() -> DetailData {
         game_platform: None,
         game_developer: None,
         game_publisher: None,
+        book_author: None,
+        book_publisher: None,
+        book_isbn: None,
+        book_pages: None,
+        book_genres: None,
         cover_path: None,
     }
 }

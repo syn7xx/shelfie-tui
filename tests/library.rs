@@ -160,6 +160,7 @@ fn test_library_many_items() {
             artist: None,
             album_type: None,
             platform: None,
+            book_author: None,
         });
     }
     let state = UiState::default();
@@ -184,6 +185,7 @@ fn test_library_scrolled() {
             artist: None,
             album_type: None,
             platform: None,
+            book_author: None,
         });
     }
     let mut state = UiState::default();

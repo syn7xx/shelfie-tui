@@ -177,6 +177,11 @@ fn test_detail_movie_minimal_data() {
         game_platform: None,
         game_developer: None,
         game_publisher: None,
+        book_author: None,
+        book_publisher: None,
+        book_isbn: None,
+        book_pages: None,
+        book_genres: None,
         cover_path: None,
     };
     let state = UiState::default();

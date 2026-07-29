@@ -174,6 +174,11 @@ impl AppState {
                 game_platform: game.as_ref().and_then(|g| g.platform.clone()),
                 game_developer: game.as_ref().and_then(|g| g.developer.clone()),
                 game_publisher: game.as_ref().and_then(|g| g.publisher.clone()),
+                book_author: None,
+                book_publisher: None,
+                book_isbn: None,
+                book_pages: None,
+                book_genres: None,
                 cover_path: movie
                     .as_ref()
                     .and_then(|m| m.cover_path.clone())
