@@ -212,15 +212,33 @@ pub async fn search_books(query: &str) -> Result<Vec<SearchResult>, AppError> {
     if q.is_empty() {
         return Ok(vec![]);
     }
-    let url = format!(
-        "{}/w/api.php?action=query&list=search&srsearch={}&format=json&srlimit=10",
-        WIKI_BASE,
-        urlencoding::encode(&format!("{} incategory:Книги_по_алфавиту", q))
-    );
     let client = Client::builder()
         .user_agent(UA)
         .build()
         .map_err(|e| AppError::Other(e.to_string()))?;
+
+    // Try title-only search first — avoids false positives from full-text matching.
+    // Falls back to full-text for author searches (e.g. "чак паланик").
+    let results = do_wiki_search(
+        &client,
+        &format!("intitle:{} incategory:Книги_по_алфавиту", q),
+    )
+    .await?;
+    if !results.is_empty() {
+        return Ok(results);
+    }
+    do_wiki_search(&client, &format!("{} incategory:Книги_по_алфавиту", q)).await
+}
+
+async fn do_wiki_search(
+    client: &Client,
+    search_query: &str,
+) -> Result<Vec<SearchResult>, AppError> {
+    let url = format!(
+        "{}/w/api.php?action=query&list=search&srsearch={}&format=json&srlimit=10",
+        WIKI_BASE,
+        urlencoding::encode(search_query)
+    );
     let resp: WikiSearchResponse = client.get(&url).send().await?.json().await?;
 
     let results = resp
