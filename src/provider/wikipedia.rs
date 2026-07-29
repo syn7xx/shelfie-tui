@@ -30,34 +30,51 @@ pub async fn search_games(query: &str) -> Result<Vec<SearchResult>, AppError> {
     if q.is_empty() {
         return Ok(vec![]);
     }
-    let url = format!(
-        "{}/w/api.php?action=query&list=search&srsearch={}&format=json&srlimit=10",
-        WIKI_BASE,
-        urlencoding::encode(&format!("{} incategory:Компьютерные_игры_по_алфавиту", q))
-    );
     let client = Client::builder()
         .user_agent(UA)
         .build()
         .map_err(|e| AppError::Other(e.to_string()))?;
+
+    // Try title-only first, fall back to full-text for broader searches.
+    let items = fetch_search_items(
+        &client,
+        &format!("intitle:{} incategory:Компьютерные_игры_по_алфавиту", q),
+    )
+    .await?;
+    if !items.is_empty() {
+        return Ok(items.into_iter().map(map_to_search_result).collect());
+    }
+    let items = fetch_search_items(
+        &client,
+        &format!("{} incategory:Компьютерные_игры_по_алфавиту", q),
+    )
+    .await?;
+    Ok(items.into_iter().map(map_to_search_result).collect())
+}
+
+/// Fetch raw Wikipedia search results. Shared by game and book searches.
+async fn fetch_search_items(
+    client: &Client,
+    search_query: &str,
+) -> Result<Vec<WikiSearchItem>, AppError> {
+    let url = format!(
+        "{}/w/api.php?action=query&list=search&srsearch={}&format=json&srlimit=10",
+        WIKI_BASE,
+        urlencoding::encode(search_query)
+    );
     let resp: WikiSearchResponse = client.get(&url).send().await?.json().await?;
+    Ok(resp.query.search)
+}
 
-    let results = resp
-        .query
-        .search
-        .into_iter()
-        .map(|item| {
-            let encoded_title = item.title.replace(' ', "_");
-            SearchResult {
-                title: item.title,
-                year: None,
-                url: format!("{}/wiki/{}", WIKI_BASE, encoded_title),
-                original_title: None,
-                country: None,
-            }
-        })
-        .collect();
-
-    Ok(results)
+fn map_to_search_result(item: WikiSearchItem) -> SearchResult {
+    let encoded_title = item.title.replace(' ', "_");
+    SearchResult {
+        title: item.title,
+        year: None,
+        url: format!("{}/wiki/{}", WIKI_BASE, encoded_title),
+        original_title: None,
+        country: None,
+    }
 }
 
 // ---- Detail ----
@@ -234,33 +251,18 @@ async fn do_wiki_search(
     client: &Client,
     search_query: &str,
 ) -> Result<Vec<SearchResult>, AppError> {
-    let url = format!(
-        "{}/w/api.php?action=query&list=search&srsearch={}&format=json&srlimit=10",
-        WIKI_BASE,
-        urlencoding::encode(search_query)
-    );
-    let resp: WikiSearchResponse = client.get(&url).send().await?.json().await?;
-
-    let results = resp
-        .query
-        .search
+    let items = fetch_search_items(client, search_query).await?;
+    Ok(items
         .into_iter()
         .filter(|item| !is_person_page(&item.title))
         .map(|item| {
-            let encoded_title = item.title.replace(' ', "_");
-            let clean_title = strip_book_suffix(&item.title);
             let year = item.snippet.as_deref().and_then(extract_year_from_snippet);
-            SearchResult {
-                title: clean_title,
-                year,
-                url: format!("{}/wiki/{}", WIKI_BASE, encoded_title),
-                original_title: None,
-                country: None,
-            }
+            let mut sr = map_to_search_result(item);
+            sr.title = strip_book_suffix(&sr.title);
+            sr.year = year;
+            sr
         })
-        .collect();
-
-    Ok(results)
+        .collect())
 }
 
 /// Wikipedia pages for people use "Фамилия, Имя" format — skip these.
