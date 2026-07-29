@@ -66,3 +66,15 @@ pub struct GameDetails {
     pub cover_url: Option<String>,
     pub cover_path: Option<String>,
 }
+
+#[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
+#[allow(dead_code)]
+pub struct BookDetails {
+    pub item_id: String,
+    pub author: Option<String>,
+    pub pages: Option<i32>,
+    pub publisher: Option<String>,
+    pub isbn: Option<String>,
+    pub genres: Option<String>,
+    pub cover_path: Option<String>,
+}
