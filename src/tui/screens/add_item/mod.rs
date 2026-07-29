@@ -1,9 +1,12 @@
+mod book;
 mod cd;
 mod movie;
 
 use crate::tui::state::{TAB_CD, TAB_GAME, TAB_MOVIE, UiState};
 use crate::tui::theme::Theme;
 use ratatui::{Frame, layout::Rect};
+
+const TAB_BOOK: usize = 1;
 
 pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
     // Edition / platform picker
@@ -34,7 +37,7 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
     match state.active_tab {
         TAB_MOVIE => movie::render(f, state, theme, area),
         TAB_GAME => movie::render(f, state, theme, area),
-        1 => {}
+        TAB_BOOK => book::render(f, state, theme, area),
         TAB_CD => cd::render(f, state, theme, area),
         _ => {}
     }
