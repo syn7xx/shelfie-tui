@@ -59,6 +59,8 @@ pub fn download_cover_and_save(
         "cd_details"
     } else if item_type == ItemType::Game {
         "game_details"
+    } else if item_type == ItemType::Book {
+        "book_details"
     } else {
         "movie_details"
     };
@@ -82,7 +84,7 @@ pub fn save_from_provider(
         ItemType::Movie => movies::save(db, rt, data_dir, result, EDITIONS[selection]),
         ItemType::Cd => cds::save(db, rt, data_dir, result),
         ItemType::Game => games::save(db, rt, data_dir, result, PLATFORMS[selection]),
-        _ => Ok(()),
+        ItemType::Book => books::save(db, rt, data_dir, result),
     }
 }
 
@@ -96,7 +98,7 @@ pub fn do_provider_search(
         ItemType::Movie => rt.block_on(async { provider::film_ru::search(query).await }),
         ItemType::Cd => rt.block_on(async { provider::deezer::search_albums(query).await }),
         ItemType::Game => rt.block_on(async { provider::wikipedia::search_games(query).await }),
-        _ => Err(AppError::Other("unsupported type".into())),
+        ItemType::Book => rt.block_on(async { provider::openlibrary::search(query).await }),
     };
     results.map(|list| {
         list.into_iter()

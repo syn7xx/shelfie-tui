@@ -1,2 +1,82 @@
-// Books — not yet implemented.
-// Placeholder module for future book-related save/load logic.
+use crate::db;
+use crate::db::models::BookDetails;
+use crate::provider;
+use crate::tui::state::{AddResult, ItemType};
+
+use super::download_cover_and_save;
+
+/// Save a book from OpenLibrary search result.
+/// Returns `Ok(())` on success, `Err(dup_msg)` on duplicate.
+pub fn save(
+    db: &sqlx::SqlitePool,
+    rt: &tokio::runtime::Runtime,
+    data_dir: &str,
+    result: &AddResult,
+) -> Result<(), String> {
+    let data = rt.block_on(async { provider::openlibrary::get_details(&result.url).await });
+
+    let (title, author, _year) = match &data {
+        Ok(data) => (data.title.clone(), data.author.clone(), data.year),
+        Err(_) => (result.title.clone(), result.original_title.clone(), None),
+    };
+
+    let dup = rt
+        .block_on(async { db::queries::find_duplicate_book(db, &title, author.as_deref()).await });
+    if let Ok(Some(_)) = dup {
+        return Err(format!("«{}» уже есть в библиотеке", title));
+    }
+
+    match data {
+        Ok(data) => {
+            let cover_url = data.cover_url.clone();
+            let create_result = rt.block_on(async {
+                db::queries::create_book(
+                    db,
+                    &data.title,
+                    None,
+                    data.year,
+                    data.description.as_deref(),
+                    &BookDetails {
+                        item_id: String::new(),
+                        author: data.author,
+                        pages: None,
+                        publisher: None,
+                        isbn: None,
+                        genres: if data.subjects.is_empty() {
+                            None
+                        } else {
+                            Some(data.subjects.join(", "))
+                        },
+                        cover_path: None,
+                    },
+                )
+                .await
+            });
+            if let (Ok(item), Some(url)) = (&create_result, &cover_url) {
+                download_cover_and_save(data_dir, db, rt, url, &item.id, ItemType::Book);
+            }
+        }
+        Err(_) => {
+            let _ = rt.block_on(async {
+                db::queries::create_book(
+                    db,
+                    &result.title,
+                    None,
+                    result.year.as_deref().and_then(|s| s.parse().ok()),
+                    None,
+                    &BookDetails {
+                        item_id: String::new(),
+                        author: result.original_title.clone(),
+                        pages: None,
+                        publisher: None,
+                        isbn: None,
+                        genres: None,
+                        cover_path: None,
+                    },
+                )
+                .await
+            });
+        }
+    }
+    Ok(())
+}
