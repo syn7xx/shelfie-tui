@@ -85,20 +85,23 @@ pub fn build_content(
 }
 
 fn book_subline(d: &DetailData, theme: &Theme) -> (Constraint, Line<'static>) {
-    let mut parts: Vec<Span> = Vec::new();
+    let mut strings: Vec<String> = Vec::new();
     if let Some(ref author) = d.book_author {
-        parts.push(Span::styled(author.clone(), theme.muted_style()));
-        parts.push(Span::styled(" · ", theme.muted_style()));
+        strings.push(author.clone());
     }
     if let Some(y) = d.year {
-        parts.push(Span::styled(y.to_string(), theme.muted_style()));
-        parts.push(Span::styled(" · ", theme.muted_style()));
+        strings.push(y.to_string());
     }
     if let Some(ref genres) = d.book_genres {
-        parts.push(Span::styled(genres.clone(), theme.muted_style()));
+        strings.push(genres.clone());
     }
-    if parts.is_empty() {
-        parts.push(Span::styled("-", theme.muted_style()));
-    }
-    (Constraint::Length(1), Line::from(parts))
+    let text = if strings.is_empty() {
+        "-".to_string()
+    } else {
+        strings.join(" · ")
+    };
+    (
+        Constraint::Length(1),
+        Line::from(Span::styled(text, theme.muted_style())),
+    )
 }

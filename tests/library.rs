@@ -196,3 +196,45 @@ fn test_library_scrolled() {
     assert!(text.contains("Item "), "items should be visible");
     assert!(text.contains("30 записей"), "correct count");
 }
+
+// ═══════════════════════════════════════════════════════════════════
+// Book library
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_library_empty_books() {
+    let mut state = UiState::default();
+    state.active_tab = 1;
+    let theme = common::make_theme();
+    let text = common::draw(|f| library::render(f, &state, &Vec::new(), &theme, f.area()));
+    assert!(text.contains("Нет записей"), "empty hint");
+    assert!(text.contains("📖"), "book tab emoji");
+}
+
+#[test]
+fn test_library_book_columns() {
+    let mut state = UiState::default();
+    state.active_tab = 1;
+    let theme = common::make_theme();
+    let items = common::make_book_items();
+    let text = common::draw(|f| library::render(f, &state, &items, &theme, f.area()));
+    assert!(text.contains("Название"), "title col");
+    assert!(text.contains("Год"), "year col");
+    assert!(text.contains("Автор"), "author col");
+    assert!(text.contains("Статус"), "status col");
+}
+
+#[test]
+fn test_library_book_items_visible() {
+    let mut state = UiState::default();
+    state.active_tab = 1;
+    let theme = common::make_theme();
+    let items = common::make_book_items();
+    let text = common::draw(|f| library::render(f, &state, &items, &theme, f.area()));
+    assert!(text.contains("2 записей"), "record count");
+    assert!(text.contains("Мастер и Маргарита"), "first title");
+    assert!(text.contains("1966"), "first year");
+    assert!(text.contains("Михаил Булгаков"), "first author");
+    assert!(text.contains("Преступление и наказание"), "second title");
+    assert!(text.contains("Фёдор"), "second author (truncated in table)");
+}

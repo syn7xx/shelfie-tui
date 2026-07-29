@@ -139,3 +139,14 @@ fn test_ui_state_default() {
     assert!(!s.search_active);
     assert!(s.detail_id.is_empty());
 }
+
+#[test]
+fn test_is_detailed_book() {
+    assert!(
+        ItemType::Book.is_detailed(),
+        "books should be detailed (cover + status)"
+    );
+    assert!(ItemType::Movie.is_detailed(), "movies should be detailed");
+    assert!(ItemType::Cd.is_detailed(), "CDs should be detailed");
+    assert!(ItemType::Game.is_detailed(), "games should be detailed");
+}

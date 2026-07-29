@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use crate::error::AppError;
 use crate::provider::{BookData, SearchResult};
 use serde::Deserialize;
@@ -8,11 +6,13 @@ const BASE: &str = "https://openlibrary.org";
 
 // ---- Search ----
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct OlSearchResponse {
     docs: Vec<OlSearchDoc>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct OlSearchDoc {
     key: String,
@@ -50,6 +50,7 @@ pub async fn search(query: &str) -> Result<Vec<SearchResult>, AppError> {
 
 // ---- Details ----
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct OlWorkResponse {
     title: String,
@@ -61,21 +62,25 @@ struct OlWorkResponse {
     first_publish_date: Option<String>,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct OlTextValue {
     value: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct OlAuthorRole {
     author: OlKeyRef,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct OlKeyRef {
     key: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Deserialize)]
 struct OlAuthorResponse {
     name: String,

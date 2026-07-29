@@ -144,6 +144,95 @@ pub fn make_cd_detail() -> DetailData {
     }
 }
 
+pub fn make_book_items() -> Vec<ListItem> {
+    vec![
+        ListItem {
+            id: "book-1".into(),
+            title: "Мастер и Маргарита".into(),
+            year: Some(1966),
+            status: "done".into(),
+            rating: Some(10),
+            edition: None,
+            artist: None,
+            album_type: None,
+            platform: None,
+            book_author: Some("Михаил Булгаков".into()),
+        },
+        ListItem {
+            id: "book-2".into(),
+            title: "Преступление и наказание".into(),
+            year: Some(1866),
+            status: "in_progress".into(),
+            rating: None,
+            edition: None,
+            artist: None,
+            album_type: None,
+            platform: None,
+            book_author: Some("Фёдор Достоевский".into()),
+        },
+    ]
+}
+
+pub fn make_book_detail() -> DetailData {
+    DetailData {
+        title: "Мастер и Маргарита".into(),
+        year: Some(1966),
+        status: "done".into(),
+        rating: Some(10),
+        description: Some("Роман Михаила Булгакова о визите дьявола в Москву.".into()),
+        runtime: None,
+        countries: String::new(),
+        genres: String::new(),
+        director: None,
+        edition: None,
+        item_type: ItemType::Book,
+        cd_artist: None,
+        cd_album_type: None,
+        cd_label: None,
+        cd_format: None,
+        cd_genres: None,
+        game_platform: None,
+        game_developer: None,
+        game_publisher: None,
+        book_author: Some("Михаил Булгаков".into()),
+        book_publisher: Some("YMCA-Press".into()),
+        book_isbn: Some("978-5-389-01663-2".into()),
+        book_pages: Some(480),
+        book_genres: Some("satire, fantasy, romance".into()),
+        cover_path: None,
+    }
+}
+
+pub fn make_book_detail_minimal() -> DetailData {
+    DetailData {
+        title: "Война и мир".into(),
+        year: None,
+        status: "planned".into(),
+        rating: None,
+        description: None,
+        runtime: None,
+        countries: String::new(),
+        genres: String::new(),
+        director: None,
+        edition: None,
+        item_type: ItemType::Book,
+        cd_artist: None,
+        cd_album_type: None,
+        cd_label: None,
+        cd_format: None,
+        cd_genres: None,
+        game_platform: None,
+        game_developer: None,
+        game_publisher: None,
+        book_author: None,
+        book_publisher: None,
+        book_isbn: None,
+        book_pages: None,
+        book_genres: None,
+        cover_path: None,
+    }
+}
+
 pub fn make_add_results() -> Vec<AddResult> {
     vec![
         AddResult {

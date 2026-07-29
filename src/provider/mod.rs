@@ -50,7 +50,6 @@ pub struct GameData {
 }
 
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct BookData {
     pub title: String,
     pub author: Option<String>,

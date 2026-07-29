@@ -102,15 +102,10 @@ pub struct DetailData {
     pub game_developer: Option<String>,
     pub game_publisher: Option<String>,
     // Book-specific
-    #[allow(dead_code)]
     pub book_author: Option<String>,
-    #[allow(dead_code)]
     pub book_publisher: Option<String>,
-    #[allow(dead_code)]
     pub book_isbn: Option<String>,
-    #[allow(dead_code)]
     pub book_pages: Option<i32>,
-    #[allow(dead_code)]
     pub book_genres: Option<String>,
     pub cover_path: Option<String>,
 }
@@ -128,7 +123,6 @@ pub struct ListItem {
     // Game-specific
     pub platform: Option<String>,
     // Book-specific
-    #[allow(dead_code)]
     pub book_author: Option<String>,
 }
 

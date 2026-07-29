@@ -384,3 +384,68 @@ fn test_detail_loading_state() {
         common::draw(|f| detail::render(f, &state, None, &theme, f.area(), &mut None, &mut None));
     assert!(text.contains("Загрузка"), "loading text");
 }
+
+// ═══════════════════════════════════════════════════════════════════
+// Book detail
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_detail_book_basic() {
+    let state = UiState::default();
+    let detail = common::make_book_detail();
+    let theme = common::make_theme();
+    let text = common::draw(|f| {
+        detail::render(
+            f,
+            &state,
+            Some(&detail),
+            &theme,
+            f.area(),
+            &mut None,
+            &mut None,
+        )
+    });
+
+    assert!(text.contains("Детали"), "detail title");
+    assert!(text.contains("📖"), "book emoji");
+    assert!(text.contains("Мастер и Маргарита"), "title");
+    assert!(text.contains("1966"), "year");
+    assert!(text.contains("Михаил Булгаков"), "author");
+    assert!(text.contains("готово"), "status label");
+    assert!(text.contains("10 / 10"), "rating");
+    assert!(text.contains("Статус"), "status section header");
+    assert!(text.contains("Информация"), "info section header");
+    assert!(text.contains("Издательство"), "publisher label");
+    assert!(text.contains("YMCA-Press"), "publisher value");
+    assert!(text.contains("ISBN"), "ISBN label");
+    assert!(text.contains("Страниц: 480"), "page count");
+    assert!(text.contains("Жанры"), "genres label");
+    assert!(text.contains("satire"), "genres value");
+    assert!(text.contains("s:статус"), "status hint");
+    assert!(text.contains("r:рейтинг"), "rating hint");
+    assert!(text.contains("d:удалить"), "delete hint");
+    assert!(text.contains("Esc:назад"), "back hint");
+}
+
+#[test]
+fn test_detail_book_minimal() {
+    let detail = common::make_book_detail_minimal();
+    let state = UiState::default();
+    let theme = common::make_theme();
+    let text = common::draw(|f| {
+        detail::render(
+            f,
+            &state,
+            Some(&detail),
+            &theme,
+            f.area(),
+            &mut None,
+            &mut None,
+        )
+    });
+    assert!(text.contains("📖"), "book emoji");
+    assert!(text.contains("Война и мир"), "title");
+    assert!(text.contains("план"), "status label");
+    assert!(!text.contains("Издательство"), "no publisher when missing");
+    assert!(!text.contains("ISBN"), "no ISBN when missing");
+}
