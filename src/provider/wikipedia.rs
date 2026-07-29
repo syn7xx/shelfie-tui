@@ -41,8 +41,13 @@ pub async fn search_games(query: &str) -> Result<Vec<SearchResult>, AppError> {
         &format!("intitle:{} incategory:Компьютерные_игры_по_алфавиту", q),
     )
     .await?;
-    if !items.is_empty() {
-        return Ok(items.into_iter().map(map_to_search_result).collect());
+    let results: Vec<_> = items
+        .into_iter()
+        .filter(|item| title_matches_query(&item.title, q))
+        .map(map_to_search_result)
+        .collect();
+    if !results.is_empty() {
+        return Ok(results);
     }
     let items = fetch_search_items(
         &client,
@@ -50,6 +55,16 @@ pub async fn search_games(query: &str) -> Result<Vec<SearchResult>, AppError> {
     )
     .await?;
     Ok(items.into_iter().map(map_to_search_result).collect())
+}
+
+/// Check whether every word of the query appears somewhere in the title.
+/// Used to filter intitle results — Wikipedia word-based matching is too loose.
+fn title_matches_query(title: &str, query: &str) -> bool {
+    let lower_title = title.to_lowercase();
+    query
+        .to_lowercase()
+        .split_whitespace()
+        .all(|w| lower_title.contains(w))
 }
 
 /// Fetch raw Wikipedia search results. Shared by game and book searches.
@@ -236,11 +251,23 @@ pub async fn search_books(query: &str) -> Result<Vec<SearchResult>, AppError> {
 
     // Try title-only search first — avoids false positives from full-text matching.
     // Falls back to full-text for author searches (e.g. "чак паланик").
-    let results = do_wiki_search(
+    let items = fetch_search_items(
         &client,
         &format!("intitle:{} incategory:Книги_по_алфавиту", q),
     )
     .await?;
+    let results: Vec<_> = items
+        .into_iter()
+        .filter(|item| !is_person_page(&item.title))
+        .filter(|item| title_matches_query(&item.title, q))
+        .map(|item| {
+            let year = item.snippet.as_deref().and_then(extract_year_from_snippet);
+            let mut sr = map_to_search_result(item);
+            sr.title = strip_book_suffix(&sr.title);
+            sr.year = year;
+            sr
+        })
+        .collect();
     if !results.is_empty() {
         return Ok(results);
     }
