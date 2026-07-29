@@ -22,6 +22,7 @@ struct WikiSearchItem {
     title: String,
     #[allow(dead_code)]
     pageid: u64,
+    snippet: Option<String>,
 }
 
 pub async fn search_games(query: &str) -> Result<Vec<SearchResult>, AppError> {
@@ -214,7 +215,7 @@ pub async fn search_books(query: &str) -> Result<Vec<SearchResult>, AppError> {
     let url = format!(
         "{}/w/api.php?action=query&list=search&srsearch={}&format=json&srlimit=10",
         WIKI_BASE,
-        urlencoding::encode(q)
+        urlencoding::encode(&format!("{} incategory:Книги_по_алфавиту", q))
     );
     let client = Client::builder()
         .user_agent(UA)
@@ -229,11 +230,15 @@ pub async fn search_books(query: &str) -> Result<Vec<SearchResult>, AppError> {
         .filter(|item| !is_person_page(&item.title))
         .map(|item| {
             let encoded_title = item.title.replace(' ', "_");
+            let clean_title = strip_book_suffix(&item.title);
+            let snippet = item.snippet.as_deref().unwrap_or("");
+            let author = extract_author_from_snippet(snippet);
+            let year = extract_year_from_snippet(snippet);
             SearchResult {
-                title: item.title,
-                year: None,
+                title: clean_title,
+                year,
                 url: format!("{}/wiki/{}", WIKI_BASE, encoded_title),
-                original_title: None,
+                original_title: author,
                 country: None,
             }
         })
@@ -245,6 +250,57 @@ pub async fn search_books(query: &str) -> Result<Vec<SearchResult>, AppError> {
 /// Wikipedia pages for people use "Фамилия, Имя" format — skip these.
 fn is_person_page(title: &str) -> bool {
     title.contains(',')
+}
+
+/// Strip HTML tags from a Wikipedia snippet.
+fn strip_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_tag = false;
+    for c in text.chars() {
+        if c == '<' {
+            in_tag = true;
+        } else if c == '>' {
+            in_tag = false;
+        } else if !in_tag {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Extract author name from Wikipedia snippet.
+/// Looks for "автора …", "писателя …", "писательницы …".
+#[allow(clippy::manual_pattern_char_comparison)]
+fn extract_author_from_snippet(snippet: &str) -> Option<String> {
+    let text = strip_html(snippet);
+    for marker in &["автора ", "писателя ", "писательницы "] {
+        if let Some(pos) = text.find(marker) {
+            let after = &text[pos + marker.len()..];
+            let end = after
+                .find(|c: char| c == ',' || c == '.' || c == ';')
+                .unwrap_or(after.len());
+            let name = after[..end].trim().to_string();
+            if !name.is_empty() && name.len() < 80 {
+                return Some(name);
+            }
+        }
+    }
+    None
+}
+
+/// Extract first 4-digit year from Wikipedia snippet.
+fn extract_year_from_snippet(snippet: &str) -> Option<String> {
+    let text = strip_html(snippet);
+    for word in text.split(|c: char| !c.is_ascii_digit()) {
+        if word.len() == 4 {
+            if let Ok(y) = word.parse::<i32>() {
+                if (1500..=2030).contains(&y) {
+                    return Some(y.to_string());
+                }
+            }
+        }
+    }
+    None
 }
 
 // ---- Book Detail ----
