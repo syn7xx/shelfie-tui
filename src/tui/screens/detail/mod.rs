@@ -1,3 +1,4 @@
+mod book;
 mod cd;
 mod game;
 mod helpers;
@@ -51,6 +52,7 @@ pub fn render(
 
     // Normal detail view
     let title_emoji = data.map_or("🎬", |d| match d.item_type {
+        ItemType::Book => "📖",
         ItemType::Cd => "💿",
         ItemType::Game => "🎮",
         _ => "🎬",
@@ -66,6 +68,7 @@ pub fn render(
 
     if let Some(d) = data {
         let build_lines = |d: &DetailData, width: usize| match d.item_type {
+            ItemType::Book => book::build_content(d, state, theme, width),
             ItemType::Cd => cd::build_content(d, state, theme, width),
             ItemType::Game => game::build_content(d, state, theme, width),
             _ => movie::build_content(d, state, theme, width),
