@@ -92,11 +92,6 @@ pub async fn get_album_details(album_id: i64) -> Result<CdData, AppError> {
 
     let deezer_id = Some(album_id);
 
-    let track_count = album
-        .get("nb_tracks")
-        .and_then(|v| v.as_i64())
-        .map(|n| n as i32);
-
     let cover_url = album
         .get("cover_xl")
         .and_then(|v| v.as_str())
@@ -116,7 +111,6 @@ pub async fn get_album_details(album_id: i64) -> Result<CdData, AppError> {
         label,
         genres,
         deezer_id,
-        track_count,
         cover_url,
     })
 }
