@@ -94,14 +94,7 @@ pub fn render(
                     width: columns[0].width.saturating_sub(2),
                     height: columns[0].height.saturating_sub(2),
                 };
-                render_cover(
-                    f,
-                    cover_path,
-                    &cover_area,
-                    cover_picker,
-                    cover_protocol,
-                    d.item_type,
-                );
+                render_cover(f, cover_path, &cover_area, cover_picker, cover_protocol);
 
                 // Text content next to cover, fixed width
                 let inner_width = columns[2].width as usize;
@@ -143,7 +136,6 @@ fn render_cover(
     area: &Rect,
     _picker: &mut Option<Picker>,
     protocol: &mut Option<StatefulProtocol>,
-    item_type: ItemType,
 ) {
     let protocol = match protocol {
         Some(p) => p,
@@ -153,11 +145,7 @@ fn render_cover(
         }
     };
 
-    let resize = if item_type == ItemType::Movie {
-        Resize::Scale(Some(FilterType::Triangle))
-    } else {
-        Resize::Fit(Some(FilterType::Triangle))
-    };
+    let resize = Resize::Scale(Some(FilterType::Triangle));
     let image = StatefulImage::default().resize(resize);
     f.render_stateful_widget(image, *area, protocol);
 }
