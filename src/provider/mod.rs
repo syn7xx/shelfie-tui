@@ -1,6 +1,5 @@
 pub mod deezer;
 pub mod film_ru;
-pub mod openlibrary;
 pub mod wikipedia;
 
 #[derive(Debug, Clone)]
@@ -54,5 +53,8 @@ pub struct BookData {
     pub year: Option<i32>,
     pub description: Option<String>,
     pub subjects: Vec<String>,
+    pub publisher: Option<String>,
+    pub pages: Option<i32>,
+    pub isbn: Option<String>,
     pub cover_url: Option<String>,
 }

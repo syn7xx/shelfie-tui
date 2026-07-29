@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::provider::{GameData, SearchResult};
+use crate::provider::{BookData, GameData, SearchResult};
 use reqwest::Client;
 
 const WIKI_BASE: &str = "https://ru.wikipedia.org";
@@ -202,4 +202,190 @@ fn resolve_url(src: &str) -> String {
     } else {
         src.to_string()
     }
+}
+
+// ---- Book Search ----
+
+pub async fn search_books(query: &str) -> Result<Vec<SearchResult>, AppError> {
+    let q = query.trim();
+    if q.is_empty() {
+        return Ok(vec![]);
+    }
+    let url = format!(
+        "{}/w/api.php?action=query&list=search&srsearch={}&format=json&srlimit=10",
+        WIKI_BASE,
+        urlencoding::encode(q)
+    );
+    let client = Client::builder()
+        .user_agent(UA)
+        .build()
+        .map_err(|e| AppError::Other(e.to_string()))?;
+    let resp: WikiSearchResponse = client.get(&url).send().await?.json().await?;
+
+    let results = resp
+        .query
+        .search
+        .into_iter()
+        .filter(|item| !is_person_page(&item.title))
+        .map(|item| {
+            let encoded_title = item.title.replace(' ', "_");
+            SearchResult {
+                title: item.title,
+                year: None,
+                url: format!("{}/wiki/{}", WIKI_BASE, encoded_title),
+                original_title: None,
+                country: None,
+            }
+        })
+        .collect();
+
+    Ok(results)
+}
+
+/// Wikipedia pages for people use "Фамилия, Имя" format — skip these.
+fn is_person_page(title: &str) -> bool {
+    title.contains(',')
+}
+
+// ---- Book Detail ----
+
+pub async fn get_book_details(url: &str) -> Result<BookData, AppError> {
+    let client = Client::builder()
+        .user_agent(UA)
+        .build()
+        .map_err(|e| AppError::Other(e.to_string()))?;
+    let html = client.get(url).send().await?.text().await?;
+    parse_book_page(&html)
+}
+
+fn parse_book_page(html: &str) -> Result<BookData, AppError> {
+    use scraper::{Html, Selector};
+
+    let doc = Html::parse_document(html);
+
+    // Title
+    let title_sel = Selector::parse("h1#firstHeading").unwrap();
+    let raw_title = doc
+        .select(&title_sel)
+        .next()
+        .map(|el| el.text().collect::<String>().trim().to_string())
+        .unwrap_or_else(|| "Unknown".to_string());
+    let title = strip_book_suffix(&raw_title);
+
+    // Description
+    let desc_selectors = [
+        "div.mw-parser-output > p",
+        "div.mw-parser-output p",
+        "#mw-content-text p",
+    ];
+    let mut description = None;
+    for sel in &desc_selectors {
+        if let Ok(content_sel) = Selector::parse(sel) {
+            description = doc
+                .select(&content_sel)
+                .filter(|p| !p.text().collect::<String>().trim().is_empty())
+                .map(|p| p.text().collect::<String>().trim().to_string())
+                .next();
+            if description.is_some() && description.as_ref().is_some_and(|d| d.len() > 20) {
+                break;
+            }
+            description = None;
+        }
+    }
+
+    // Infobox
+    let infobox_sel = Selector::parse("table.infobox").unwrap();
+    let row_sel = Selector::parse("tr").unwrap();
+    let th_sel = Selector::parse("th").unwrap();
+    let td_sel = Selector::parse("td").unwrap();
+    let img_sel = Selector::parse("img").unwrap();
+
+    let mut author = None;
+    let mut year = None;
+    let mut publisher = None;
+    let mut genres = None;
+    let mut pages: Option<i32> = None;
+    let mut isbn = None;
+    let mut cover_url = None;
+
+    if let Some(infobox) = doc.select(&infobox_sel).next() {
+        if let Some(img) = infobox.select(&img_sel).next() {
+            cover_url = img.value().attr("src").map(resolve_url);
+        }
+
+        for row in infobox.select(&row_sel) {
+            let th_text = row
+                .select(&th_sel)
+                .next()
+                .map(|th| th.text().collect::<String>().trim().to_string());
+
+            let td_text = row
+                .select(&td_sel)
+                .next()
+                .map(|td| td.text().collect::<String>().trim().to_string());
+
+            match th_text.as_deref() {
+                Some("Автор") | Some("Авторы") => {
+                    author = td_text;
+                }
+                Some("Жанр") | Some("Жанры") => {
+                    genres = td_text;
+                }
+                Some("Год написания")
+                | Some("Дата первой публикации")
+                | Some("Дата публикации")
+                | Some("Год издания")
+                | Some("Год")
+                | Some("Дата написания") => {
+                    year = td_text.as_ref().and_then(|t| extract_year(t));
+                }
+                Some("Издательство") | Some("Издатель") => {
+                    publisher = td_text;
+                }
+                Some("Количество страниц") | Some("Страниц") => {
+                    pages = td_text
+                        .and_then(|t| t.split_whitespace().next().and_then(|n| n.parse().ok()));
+                }
+                Some("ISBN") => {
+                    isbn = td_text;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let subjects = genres
+        .map(|g| g.split(',').map(|s| s.trim().to_string()).collect())
+        .unwrap_or_default();
+
+    Ok(BookData {
+        title,
+        author,
+        year,
+        description,
+        subjects,
+        publisher,
+        pages,
+        isbn,
+        cover_url,
+    })
+}
+
+fn strip_book_suffix(title: &str) -> String {
+    let trimmed = title.trim();
+    if let Some(open) = trimmed.rfind('(') {
+        if let Some(close) = trimmed[open..].find(')') {
+            let inner = trimmed[open + 1..open + close].trim();
+            let is_book_suffix = inner.starts_with("роман")
+                || inner == "книга"
+                || inner.starts_with("повесть")
+                || inner.starts_with("рассказ")
+                || inner.starts_with("сборник")
+                || inner.starts_with("графический роман");
+            if is_book_suffix {
+                return trimmed[..open].trim().to_string();
+            }
+        }
+    }
+    trimmed.to_string()
 }

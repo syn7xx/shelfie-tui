@@ -5,7 +5,7 @@ use crate::tui::state::{AddResult, ItemType};
 
 use super::download_cover_and_save;
 
-/// Save a book from OpenLibrary search result.
+/// Save a book from Wikipedia search result.
 /// Returns `Ok(())` on success, `Err(dup_msg)` on duplicate.
 pub fn save(
     db: &sqlx::SqlitePool,
@@ -13,7 +13,7 @@ pub fn save(
     data_dir: &str,
     result: &AddResult,
 ) -> Result<(), String> {
-    let data = rt.block_on(async { provider::openlibrary::get_details(&result.url).await });
+    let data = rt.block_on(async { provider::wikipedia::get_book_details(&result.url).await });
 
     let (title, author, _year) = match &data {
         Ok(data) => (data.title.clone(), data.author.clone(), data.year),
@@ -39,9 +39,9 @@ pub fn save(
                     &BookDetails {
                         item_id: String::new(),
                         author: data.author,
-                        pages: None,
-                        publisher: None,
-                        isbn: None,
+                        pages: data.pages,
+                        publisher: data.publisher,
+                        isbn: data.isbn,
                         genres: if data.subjects.is_empty() {
                             None
                         } else {

@@ -98,7 +98,7 @@ pub fn do_provider_search(
         ItemType::Movie => rt.block_on(async { provider::film_ru::search(query).await }),
         ItemType::Cd => rt.block_on(async { provider::deezer::search_albums(query).await }),
         ItemType::Game => rt.block_on(async { provider::wikipedia::search_games(query).await }),
-        ItemType::Book => rt.block_on(async { provider::openlibrary::search(query).await }),
+        ItemType::Book => rt.block_on(async { provider::wikipedia::search_books(query).await }),
     };
     results.map(|list| {
         list.into_iter()
