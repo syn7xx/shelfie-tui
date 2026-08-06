@@ -65,6 +65,8 @@ pub struct AppState {
     pub cover_picker: Option<Picker>,
     pub cover_protocol: Option<StatefulProtocol>,
     pub notification: Option<Notification>,
+    /// Dynamic visible row count computed from terminal height during render.
+    visible_rows: usize,
 }
 
 impl AppState {
@@ -92,6 +94,7 @@ impl AppState {
             cover_picker: None,
             cover_protocol: None,
             notification: None,
+            visible_rows: 20,
         }
     }
 
@@ -172,6 +175,9 @@ impl AppState {
 
     fn render(&mut self, f: &mut Frame) {
         let area = f.area();
+        // Compute how many list rows fit on screen (same formula as in library::render_table).
+        // area.height minus: header(3) + status_bar(1) + table overhead(3: borders+header)
+        self.visible_rows = (area.height as usize).saturating_sub(7).max(1);
         match self.ui.screen {
             ActiveScreen::Library => library::render(f, &self.ui, &self.items, &self.theme, area),
             ActiveScreen::AddItem => add_item::render(f, &self.ui, &self.theme, area),
@@ -268,17 +274,32 @@ impl AppState {
             return;
         }
         let len = self.items.len();
-        self.ui.selected = (self.ui.selected + n).min(len - 1);
-        let visible = 20;
-        if self.ui.selected >= self.ui.scroll + visible {
-            self.ui.scroll = self.ui.selected.saturating_sub(visible - 1);
+        let visible = self.visible_rows;
+        if self.ui.selected + n >= len {
+            self.ui.selected = 0;
+            self.ui.scroll = 0;
+        } else {
+            self.ui.selected += n;
+            if self.ui.selected >= self.ui.scroll + visible {
+                self.ui.scroll = self.ui.selected.saturating_sub(visible - 1);
+            }
         }
     }
 
     fn move_up(&mut self, n: usize) {
-        self.ui.selected = self.ui.selected.saturating_sub(n);
-        if self.ui.selected < self.ui.scroll {
-            self.ui.scroll = self.ui.selected;
+        if self.items.is_empty() {
+            return;
+        }
+        let len = self.items.len();
+        let visible = self.visible_rows;
+        if self.ui.selected < n {
+            self.ui.selected = len - 1;
+            self.ui.scroll = len.saturating_sub(visible);
+        } else {
+            self.ui.selected -= n;
+            if self.ui.selected < self.ui.scroll {
+                self.ui.scroll = self.ui.selected;
+            }
         }
     }
 

@@ -49,10 +49,16 @@ impl AppState {
                 KeyCode::Up => {
                     if self.ui.add_selected > 0 {
                         self.ui.add_selected -= 1;
+                    } else {
+                        self.ui.add_selected = max.saturating_sub(1);
                     }
                 }
-                KeyCode::Down if self.ui.add_selected + 1 < max => {
-                    self.ui.add_selected += 1;
+                KeyCode::Down => {
+                    if self.ui.add_selected + 1 < max {
+                        self.ui.add_selected += 1;
+                    } else {
+                        self.ui.add_selected = 0;
+                    }
                 }
                 _ => {}
             }
@@ -113,14 +119,24 @@ impl AppState {
                     if self.ui.add_selected < self.ui.add_scroll {
                         self.ui.add_scroll = self.ui.add_selected;
                     }
+                } else if !self.ui.add_results.is_empty() {
+                    let last = self.ui.add_results.len() - 1;
+                    self.ui.add_selected = last;
+                    self.ui.add_scroll = last.saturating_sub(self.visible_rows.saturating_sub(1));
                 }
             }
             KeyCode::Down => {
                 if self.ui.add_selected + 1 < self.ui.add_results.len() {
                     self.ui.add_selected += 1;
-                    if self.ui.add_selected >= self.ui.add_scroll + 10 {
-                        self.ui.add_scroll = self.ui.add_selected.saturating_sub(9);
+                    if self.ui.add_selected >= self.ui.add_scroll + self.visible_rows {
+                        self.ui.add_scroll = self
+                            .ui
+                            .add_selected
+                            .saturating_sub(self.visible_rows.saturating_sub(1));
                     }
+                } else if !self.ui.add_results.is_empty() {
+                    self.ui.add_selected = 0;
+                    self.ui.add_scroll = 0;
                 }
             }
             KeyCode::Backspace => {
