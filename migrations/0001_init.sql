@@ -1,5 +1,8 @@
--- 0001_init: Core tables
+-- 0001_init: Core tables + entity details
 
+-- ═══════════════════════════════════════════════
+-- Library items (core)
+-- ═══════════════════════════════════════════════
 CREATE TABLE IF NOT EXISTS library_items (
     id              TEXT PRIMARY KEY NOT NULL,
     item_type       TEXT NOT NULL CHECK(item_type IN ('movie', 'cd', 'book', 'game')),
@@ -29,3 +32,62 @@ CREATE TABLE IF NOT EXISTS app_settings (
 CREATE INDEX IF NOT EXISTS idx_library_items_type ON library_items(item_type);
 CREATE INDEX IF NOT EXISTS idx_library_items_title ON library_items(title);
 CREATE INDEX IF NOT EXISTS idx_user_item_status ON user_item(status);
+
+-- ═══════════════════════════════════════════════
+-- Movie details
+-- ═══════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS movie_details (
+    item_id      TEXT PRIMARY KEY NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
+    runtime_min  INTEGER,
+    countries    TEXT,
+    genres       TEXT,
+    edition_type TEXT,
+    director     TEXT,
+    cover_path   TEXT
+);
+
+-- ═══════════════════════════════════════════════
+-- CD details
+-- ═══════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS cd_details (
+    item_id        TEXT PRIMARY KEY NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
+    artist         TEXT,
+    album_type     TEXT,
+    label          TEXT,
+    catalog_number TEXT,
+    cd_format      TEXT,
+    disc_count     INTEGER,
+    genres         TEXT,
+    countries      TEXT,
+    deezer_id      INTEGER,
+    rating         INTEGER,
+    comment        TEXT,
+    cover_path     TEXT
+);
+
+-- ═══════════════════════════════════════════════
+-- Game details
+-- ═══════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS game_details (
+    item_id    TEXT PRIMARY KEY NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
+    platform   TEXT,
+    developer  TEXT,
+    publisher  TEXT,
+    genres     TEXT,
+    modes      TEXT,
+    cover_url  TEXT,
+    cover_path TEXT
+);
+
+-- ═══════════════════════════════════════════════
+-- Book details
+-- ═══════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS book_details (
+    item_id    TEXT PRIMARY KEY REFERENCES library_items(id) ON DELETE CASCADE,
+    author     TEXT,
+    pages      INTEGER,
+    publisher  TEXT,
+    isbn       TEXT,
+    genres     TEXT,
+    cover_path TEXT
+);

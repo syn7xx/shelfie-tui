@@ -4,7 +4,7 @@ use ratatui::{
     widgets::{Cell, Row},
 };
 
-use crate::tui::state::{ListItem, status_label};
+use crate::tui::state::{ItemType, ListItem, status_label};
 use crate::tui::theme::Theme;
 
 /// Build game-table rows and header. Games have status + platform column.
@@ -29,7 +29,7 @@ pub fn build_table<'a>(
             } else {
                 theme.row_style(global % 2 == 0)
             };
-            let label = status_label(&item.status);
+            let label = status_label(ItemType::Game, &item.status);
             let status_style = Style::default()
                 .fg(theme.status_color(&item.status))
                 .bg(base.bg.unwrap_or(theme.bg));

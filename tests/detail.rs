@@ -411,7 +411,7 @@ fn test_detail_book_basic() {
     assert!(text.contains("Мастер и Маргарита"), "title");
     assert!(text.contains("1966"), "year");
     assert!(text.contains("Михаил Булгаков"), "author");
-    assert!(text.contains("готово"), "status label");
+    assert!(text.contains("прочитано"), "status label");
     assert!(text.contains("10 / 10"), "rating");
     assert!(text.contains("Статус"), "status section header");
     assert!(text.contains("Информация"), "info section header");

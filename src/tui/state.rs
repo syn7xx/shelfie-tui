@@ -164,7 +164,33 @@ pub const TAB_MOVIE: usize = 0;
 pub const TAB_GAME: usize = 2;
 pub const TAB_CD: usize = 3;
 pub const STATUS_FILTERS: [&str; 5] = ["all", "planned", "in_progress", "done", "dropped"];
-pub const STATUS_FILTER_LABELS: [&str; 5] = ["все", "план", "смотрю", "готово", "брошено"];
+
+/// Return localized status filter labels for the given item type.
+pub fn status_filter_labels(item_type: ItemType) -> [&'static str; 5] {
+    [
+        "все",
+        "план",
+        in_progress_label(item_type),
+        done_label(item_type),
+        "брошено",
+    ]
+}
+
+fn in_progress_label(item_type: ItemType) -> &'static str {
+    match item_type {
+        ItemType::Book => "читаю",
+        ItemType::Game => "играю",
+        _ => "смотрю",
+    }
+}
+
+fn done_label(item_type: ItemType) -> &'static str {
+    match item_type {
+        ItemType::Book => "прочитано",
+        ItemType::Game => "пройдено",
+        _ => "готово",
+    }
+}
 
 pub const EDITIONS: [&str; 3] = ["DVD", "Blu-ray", "4K UHD"];
 
@@ -173,18 +199,18 @@ pub const PLATFORMS: [&str; 9] = [
     "PlayStation 5",
     "PlayStation 4",
     "PlayStation 3",
-    "Xbox Series X|S",
+    "Xbox Series",
     "Xbox One",
     "Xbox 360",
     "Nintendo Switch",
     "Nintendo 3DS",
 ];
 
-pub fn status_label(status: &str) -> &str {
+pub fn status_label(item_type: ItemType, status: &str) -> &str {
     match status {
         "planned" => "план",
-        "in_progress" => "смотрю",
-        "done" => "готово",
+        "in_progress" => in_progress_label(item_type),
+        "done" => done_label(item_type),
         "dropped" => "брошено",
         _ => status,
     }

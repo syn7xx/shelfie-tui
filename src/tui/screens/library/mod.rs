@@ -12,7 +12,8 @@ use ratatui::{
 
 use crate::tui::components;
 use crate::tui::state::{
-    ListItem, STATUS_FILTER_LABELS, STATUS_FILTERS, TAB_CD, TAB_GAME, TAB_NAMES, UiState,
+    ITEM_TYPES, ListItem, STATUS_FILTERS, TAB_CD, TAB_GAME, TAB_NAMES, UiState,
+    status_filter_labels,
 };
 use crate::tui::theme::Theme;
 
@@ -132,7 +133,7 @@ fn render_status_bar(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) 
             .iter()
             .position(|&s| s == state.status_filter)
             .unwrap_or(0);
-        let filter_label = STATUS_FILTER_LABELS[filter_idx];
+        let filter_label = status_filter_labels(ITEM_TYPES[state.active_tab])[filter_idx];
 
         if state.active_tab == TAB_CD {
             " q:выход  /:поиск  a:добавить  ?:справка   ║   1-4:вкладки  j/k:нав  Enter:детали"

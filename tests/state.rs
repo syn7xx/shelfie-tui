@@ -61,11 +61,21 @@ fn test_latin_key_non_cyrillic() {
 
 #[test]
 fn test_status_label() {
-    assert_eq!(state::status_label("planned"), "план");
-    assert_eq!(state::status_label("in_progress"), "смотрю");
-    assert_eq!(state::status_label("done"), "готово");
-    assert_eq!(state::status_label("dropped"), "брошено");
-    assert_eq!(state::status_label("unknown"), "unknown");
+    // Movie
+    assert_eq!(state::status_label(ItemType::Movie, "planned"), "план");
+    assert_eq!(
+        state::status_label(ItemType::Movie, "in_progress"),
+        "смотрю"
+    );
+    assert_eq!(state::status_label(ItemType::Movie, "done"), "готово");
+    assert_eq!(state::status_label(ItemType::Movie, "dropped"), "брошено");
+    assert_eq!(state::status_label(ItemType::Movie, "unknown"), "unknown");
+    // Book
+    assert_eq!(state::status_label(ItemType::Book, "in_progress"), "читаю");
+    assert_eq!(state::status_label(ItemType::Book, "done"), "прочитано");
+    // Game
+    assert_eq!(state::status_label(ItemType::Game, "in_progress"), "играю");
+    assert_eq!(state::status_label(ItemType::Game, "done"), "пройдено");
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -121,9 +131,20 @@ fn test_status_filters_and_labels() {
         state::STATUS_FILTERS,
         ["all", "planned", "in_progress", "done", "dropped"]
     );
+    // Movie
     assert_eq!(
-        state::STATUS_FILTER_LABELS,
+        state::status_filter_labels(ItemType::Movie),
         ["все", "план", "смотрю", "готово", "брошено"]
+    );
+    // Book
+    assert_eq!(
+        state::status_filter_labels(ItemType::Book),
+        ["все", "план", "читаю", "прочитано", "брошено"]
+    );
+    // Game
+    assert_eq!(
+        state::status_filter_labels(ItemType::Game),
+        ["все", "план", "играю", "пройдено", "брошено"]
     );
 }
 
