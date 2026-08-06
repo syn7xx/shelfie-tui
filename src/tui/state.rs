@@ -1,4 +1,5 @@
 use std::str::FromStr;
+use std::time::Instant;
 
 /// Type-safe item category — replaces string literals "movie"/"cd"/"game"/"book".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +37,21 @@ impl ItemType {
     pub fn is_detailed(&self) -> bool {
         matches!(self, Self::Movie | Self::Book | Self::Cd | Self::Game)
     }
+}
+
+/// Floating toast notification.
+#[derive(Clone, Debug)]
+pub struct Notification {
+    pub message: String,
+    pub level: NotificationLevel,
+    pub created_at: Instant,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NotificationLevel {
+    Success,
+    Warning,
+    Error,
 }
 
 pub struct UiState {

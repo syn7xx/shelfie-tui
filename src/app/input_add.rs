@@ -1,7 +1,9 @@
 use crossterm::event::KeyCode;
 
 use crate::items;
-use crate::tui::state::{ActiveScreen, EDITIONS, ITEM_TYPES, ItemType, PLATFORMS};
+use crate::tui::state::{
+    ActiveScreen, EDITIONS, ITEM_TYPES, ItemType, NotificationLevel, PLATFORMS,
+};
 
 use super::AppState;
 
@@ -20,6 +22,7 @@ impl AppState {
                 }
                 KeyCode::Enter => {
                     let r = self.ui.add_pending.take().unwrap();
+                    let title = r.title.clone();
                     let item_type = ITEM_TYPES[self.ui.active_tab];
                     match items::save_from_provider(
                         &self.db,
@@ -30,10 +33,15 @@ impl AppState {
                         self.ui.add_selected,
                     ) {
                         Ok(()) => {
+                            self.notify(
+                                format!("Добавлено: {}", title),
+                                NotificationLevel::Success,
+                            );
                             self.ui.screen = ActiveScreen::Library;
                             self.needs_load = true;
                         }
                         Err(msg) => {
+                            self.notify(msg.clone(), NotificationLevel::Warning);
                             self.ui.add_error = Some(msg);
                         }
                     }
@@ -70,6 +78,7 @@ impl AppState {
                             self.ui.add_pending = Some(r);
                             self.ui.add_selected = 0;
                         } else {
+                            let title = r.title.clone();
                             let item_type = ITEM_TYPES[self.ui.active_tab];
                             match items::save_from_provider(
                                 &self.db,
@@ -80,10 +89,15 @@ impl AppState {
                                 0,
                             ) {
                                 Ok(()) => {
+                                    self.notify(
+                                        format!("Добавлено: {}", title),
+                                        NotificationLevel::Success,
+                                    );
                                     self.ui.screen = ActiveScreen::Library;
                                     self.needs_load = true;
                                 }
                                 Err(msg) => {
+                                    self.notify(msg.clone(), NotificationLevel::Warning);
                                     self.ui.add_error = Some(msg);
                                 }
                             }
@@ -151,6 +165,12 @@ impl AppState {
         self.ui.add_selected = 0;
         self.ui.add_scroll = 0;
 
-        self.ui.add_results = results.unwrap_or_default();
+        self.ui.add_results = match results {
+            Ok(items) => items,
+            Err(e) => {
+                self.notify(format!("Ошибка поиска: {}", e), NotificationLevel::Error);
+                Vec::new()
+            }
+        };
     }
 }

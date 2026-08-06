@@ -3,17 +3,53 @@ mod input_detail;
 mod input_library;
 
 use crossterm::event::{self, Event, KeyCode};
-use ratatui::{Frame, Terminal};
+use ratatui::{
+    Frame, Terminal,
+    layout::Rect,
+    style::Style,
+    widgets::{Block, BorderType, Borders, Paragraph},
+};
 use ratatui_image::{picker::Picker, protocol::StatefulProtocol};
 use std::io;
 use std::str::FromStr;
+use std::time::Duration;
 
 use crate::db;
 use crate::tui::screens::{add_item, detail, help, library};
 use crate::tui::state::{
-    ActiveScreen, DetailData, ITEM_TYPES, ListItem, STATUS_FILTERS, TAB_CD, UiState, latin_key,
+    ActiveScreen, DetailData, ITEM_TYPES, ListItem, Notification, NotificationLevel,
+    STATUS_FILTERS, TAB_CD, UiState, latin_key,
 };
 use crate::tui::theme::{Theme, ThemeName};
+
+/// Render a floating toast notification in the top-right corner.
+fn render_toast(f: &mut Frame, notification: &Notification, area: Rect, theme: &Theme) {
+    let (icon, color) = match notification.level {
+        NotificationLevel::Success => ("✓", theme.status_done),
+        NotificationLevel::Warning => ("⚠", theme.status_in_progress),
+        NotificationLevel::Error => ("✗", theme.error),
+    };
+
+    let text = format!(" {} {}  ", icon, notification.message);
+    let width = (text.chars().count() as u16 + 2).min(60);
+    let toast_area = Rect {
+        x: area.width.saturating_sub(width),
+        y: 0,
+        width,
+        height: 3,
+    };
+
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Rounded)
+        .border_style(Style::default().fg(color));
+    let inner = block.inner(toast_area);
+    f.render_widget(block, toast_area);
+    f.render_widget(
+        Paragraph::new(text).style(Style::default().fg(color)),
+        inner,
+    );
+}
 
 pub struct AppState {
     pub running: bool,
@@ -28,6 +64,7 @@ pub struct AppState {
     pub detail_data: Option<DetailData>,
     pub cover_picker: Option<Picker>,
     pub cover_protocol: Option<StatefulProtocol>,
+    pub notification: Option<Notification>,
 }
 
 impl AppState {
@@ -54,7 +91,16 @@ impl AppState {
             detail_data: None,
             cover_picker: None,
             cover_protocol: None,
+            notification: None,
         }
+    }
+
+    pub fn notify(&mut self, message: impl Into<String>, level: NotificationLevel) {
+        self.notification = Some(Notification {
+            message: message.into(),
+            level,
+            created_at: std::time::Instant::now(),
+        });
     }
 
     pub fn run(
@@ -142,11 +188,26 @@ impl AppState {
             }
             ActiveScreen::Help => help::render(f, &self.theme, area),
         }
+
+        // Toast notification overlay
+        let expired = self
+            .notification
+            .as_ref()
+            .map(|n| n.created_at.elapsed() >= Duration::from_secs(2))
+            .unwrap_or(false);
+        if expired {
+            self.notification = None;
+        } else if let Some(ref n) = self.notification {
+            render_toast(f, n, area, &self.theme);
+        }
     }
 
     // ---- Input dispatch ----
 
     fn handle_input(&mut self) -> io::Result<()> {
+        if !event::poll(Duration::from_millis(200))? {
+            return Ok(());
+        }
         let Ok(event) = event::read() else {
             return Ok(());
         };

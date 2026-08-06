@@ -4,7 +4,7 @@ use crossterm::event::KeyCode;
 use ratatui_image::picker::Picker;
 
 use crate::db;
-use crate::tui::state::{ActiveScreen, DetailData, ItemType, TAB_CD};
+use crate::tui::state::{ActiveScreen, DetailData, ItemType, NotificationLevel, TAB_CD};
 
 use super::AppState;
 
@@ -14,6 +14,11 @@ impl AppState {
             match code {
                 KeyCode::Char('y') | KeyCode::Char('Y') => {
                     let id = self.ui.detail_id.clone();
+                    let title = self
+                        .detail_data
+                        .as_ref()
+                        .map(|d| d.title.clone())
+                        .unwrap_or_default();
                     // Delete cover file from disk if it exists
                     if let Some(ref cover_path) = self
                         .detail_data
@@ -25,6 +30,7 @@ impl AppState {
                     let _ = self
                         .rt
                         .block_on(async { db::queries::delete_item(&self.db, &id).await });
+                    self.notify(format!("Удалено: {}", title), NotificationLevel::Warning);
                     self.ui.screen = ActiveScreen::Library;
                     self.needs_load = true;
                 }
