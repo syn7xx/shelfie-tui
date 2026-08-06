@@ -83,7 +83,8 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
         return;
     }
 
-    let visible_rows = (area.height as usize).saturating_sub(3);
+    // Borders(2) + header(1) + scrollbar(1) = 4 rows of overhead
+    let visible_rows = (area.height as usize).saturating_sub(4);
     let max_scroll = items.len().saturating_sub(visible_rows);
     let scroll = state.scroll.min(max_scroll);
     let visible_start = scroll;
@@ -136,11 +137,11 @@ fn render_status_bar(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) 
         let filter_label = status_filter_labels(ITEM_TYPES[state.active_tab])[filter_idx];
 
         if state.active_tab == TAB_CD {
-            " q:выход  /:поиск  a:добавить  ?:справка   ║   1-4:вкладки  j/k:нав  Enter:детали"
+            " q:выход  /:поиск  a:добавить  ?:справка   ║   ←/→:вкладки  ↑↓:нав  Enter:детали"
                 .to_string()
         } else {
             format!(
-                " q:выход  f:фильтр({})  /:поиск  a:добавить  ?:справка   ║   1-4:вкладки  j/k:нав  Enter:детали",
+                " q:выход  f:фильтр({})  /:поиск  a:добавить  ?:справка   ║   ←/→:вкладки  ↑↓:нав  Enter:детали",
                 filter_label
             )
         }

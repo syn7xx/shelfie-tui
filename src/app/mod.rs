@@ -176,8 +176,8 @@ impl AppState {
     fn render(&mut self, f: &mut Frame) {
         let area = f.area();
         // Compute how many list rows fit on screen (same formula as in library::render_table).
-        // area.height minus: header(3) + status_bar(1) + table overhead(3: borders+header)
-        self.visible_rows = (area.height as usize).saturating_sub(7).max(1);
+        // area.height minus: header(3) + status_bar(1) + table overhead(4: borders+header+scrollbar)
+        self.visible_rows = (area.height as usize).saturating_sub(8).max(1);
         match self.ui.screen {
             ActiveScreen::Library => library::render(f, &self.ui, &self.items, &self.theme, area),
             ActiveScreen::AddItem => add_item::render(f, &self.ui, &self.theme, area),

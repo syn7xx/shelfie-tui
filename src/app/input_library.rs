@@ -1,6 +1,6 @@
 use crossterm::event::KeyCode;
 
-use crate::tui::state::{ActiveScreen, TAB_CD, TAB_GAME, TAB_MOVIE};
+use crate::tui::state::ActiveScreen;
 
 use super::AppState;
 
@@ -31,12 +31,24 @@ impl AppState {
         match code {
             KeyCode::Char('q') => self.running = false,
             KeyCode::Esc => self.running = false,
-            KeyCode::Char('1') => self.switch_tab(TAB_MOVIE),
-            KeyCode::Char('2') => self.switch_tab(1),
-            KeyCode::Char('3') => self.switch_tab(TAB_GAME),
-            KeyCode::Char('4') => self.switch_tab(TAB_CD),
-            KeyCode::Char('j') | KeyCode::Down => self.move_down(1),
-            KeyCode::Char('k') | KeyCode::Up => self.move_up(1),
+            KeyCode::Left => {
+                let prev = if self.ui.active_tab == 0 {
+                    3
+                } else {
+                    self.ui.active_tab - 1
+                };
+                self.switch_tab(prev);
+            }
+            KeyCode::Right => {
+                let next = if self.ui.active_tab == 3 {
+                    0
+                } else {
+                    self.ui.active_tab + 1
+                };
+                self.switch_tab(next);
+            }
+            KeyCode::Down => self.move_down(1),
+            KeyCode::Up => self.move_up(1),
             KeyCode::Home => {
                 self.ui.selected = 0;
                 self.ui.scroll = 0;

@@ -23,9 +23,9 @@ fn test_help_shows_all_sections() {
 fn test_help_contains_keybindings() {
     let theme = common::make_theme();
     let text = common::draw(|f| help::render(f, &theme, f.area()));
-    assert!(text.contains("j"), "j nav");
-    assert!(text.contains("k"), "k nav");
-    assert!(text.contains("1 – 4"), "tab keys");
+    assert!(text.contains("↓"), "down arrow");
+    assert!(text.contains("↑"), "up arrow");
+    assert!(text.contains("← / →"), "tab keys");
     assert!(text.contains("добавить"), "add help");
     assert!(text.contains("удалить"), "delete help");
     assert!(text.contains("рейтинг"), "rating help");
