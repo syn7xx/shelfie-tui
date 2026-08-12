@@ -19,9 +19,9 @@ fn make_many_results(n: usize) -> Vec<AddResult> {
 
 #[test]
 fn test_add_screen_empty() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     assert!(text.contains("Поиск"), "add title");
     assert!(text.contains("▸ _"), "cursor placeholder");
     assert!(text.contains("Enter: искать"), "search hint");
@@ -34,7 +34,7 @@ fn test_add_screen_with_typed_query() {
     state.add_query = "Начало".into();
     state.add_cursor = 12;
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     assert!(text.contains("Начало"), "typed text visible");
 }
 
@@ -46,7 +46,7 @@ fn test_add_screen_with_results() {
     state.add_searched = true;
     state.add_results = common::make_add_results();
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     assert!(text.contains("2010"), "first result year");
     assert!(text.contains("2009"), "second result year");
     assert!(text.contains("Enter: выбрать"), "select hint");
@@ -59,7 +59,7 @@ fn test_add_screen_searching() {
     state.add_query = "Matrix".into();
     state.add_searching = true;
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     assert!(text.contains("Поиск"), "searching indicator");
 }
 
@@ -70,7 +70,7 @@ fn test_add_screen_no_results() {
     state.add_searched = true;
     state.add_results = vec![];
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     assert!(text.contains("Ничего не найдено"), "no results message");
 }
 
@@ -86,7 +86,7 @@ fn test_add_screen_edition_picker() {
     });
     state.add_selected = 0;
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     assert!(text.contains("Тип издания"), "edition picker title");
     assert!(text.contains("DVD"), "DVD option");
     assert!(text.contains("Blu-ray"), "Blu-ray option");
@@ -106,7 +106,7 @@ fn test_add_screen_edition_picker_second_selected() {
     });
     state.add_selected = 1;
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     assert!(text.contains("DVD"), "DVD option");
     assert!(text.contains("Blu-ray"), "Blu-ray option");
     assert!(text.contains("4K UHD"), "4K option");
@@ -125,7 +125,7 @@ fn test_add_screen_with_error() {
     state.add_error = Some("«Начало» уже есть в библиотеке".into());
     state.add_selected = 0;
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     assert!(text.contains("уже есть"), "error message visible");
 }
 
@@ -138,7 +138,7 @@ fn test_add_screen_many_results_scrollbar() {
     state.add_selected = 0;
     state.add_scroll = 0;
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     // First items visible, last items not
     assert!(text.contains("Item 0"), "first item visible");
     assert!(!text.contains("Item 49"), "last item beyond visible window");
@@ -158,7 +158,7 @@ fn test_add_screen_scrolled_mid_list() {
     state.add_selected = 25;
     state.add_scroll = 20;
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     // Item 20 should be visible (scroll start), item 0 should not
     assert!(text.contains("Item 20"), "scrolled-to item visible");
     assert!(!text.contains("Item 0"), "item 0 scrolled past");
@@ -175,7 +175,7 @@ fn test_add_screen_selection_clamp() {
     state.add_scroll = 0;
     state.add_selected = 45;
     let theme = common::make_theme();
-    let text = common::draw(|f| add_item::render(f, &state, &theme, f.area()));
+    let text = common::draw(|f| add_item::render(f, &mut state, &theme, f.area()));
     // Clamp must pull scroll down so item 45 is visible
     assert!(
         text.contains("Item 45"),

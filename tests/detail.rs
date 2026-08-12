@@ -11,13 +11,13 @@ use shelfie_tui::tui::{
 
 #[test]
 fn test_detail_movie_basic() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let detail = common::make_movie_detail();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -45,12 +45,12 @@ fn test_detail_movie_basic() {
 #[test]
 fn test_detail_movie_description() {
     let detail = common::make_movie_detail();
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -65,12 +65,12 @@ fn test_detail_movie_description() {
 #[test]
 fn test_detail_movie_edition() {
     let detail = common::make_movie_detail();
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -84,12 +84,12 @@ fn test_detail_movie_edition() {
 #[test]
 fn test_detail_movie_countries_and_genres() {
     let detail = common::make_movie_detail();
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -105,7 +105,7 @@ fn test_detail_movie_countries_and_genres() {
 #[test]
 fn test_detail_movie_status_labels() {
     let mut detail = common::make_movie_detail();
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
 
     let cases = [
@@ -120,7 +120,7 @@ fn test_detail_movie_status_labels() {
         let text = common::draw(|f| {
             detail::render(
                 f,
-                &state,
+                &mut state,
                 Some(&detail),
                 &theme,
                 f.area(),
@@ -142,7 +142,7 @@ fn test_detail_movie_rating_input_mode() {
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -184,12 +184,12 @@ fn test_detail_movie_minimal_data() {
         book_genres: None,
         cover_path: None,
     };
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -215,7 +215,7 @@ fn test_detail_delete_confirmation() {
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -236,8 +236,9 @@ fn test_detail_delete_confirm_without_data() {
     let mut state = UiState::default();
     state.detail_delete_confirm = true;
     let theme = common::make_theme();
-    let text =
-        common::draw(|f| detail::render(f, &state, None, &theme, f.area(), &mut None, &mut None));
+    let text = common::draw(|f| {
+        detail::render(f, &mut state, None, &theme, f.area(), &mut None, &mut None)
+    });
     assert!(text.trim().is_empty(), "no data → empty render");
 }
 
@@ -247,13 +248,13 @@ fn test_detail_delete_confirm_without_data() {
 
 #[test]
 fn test_detail_cd_basic() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -275,13 +276,13 @@ fn test_detail_cd_basic() {
 
 #[test]
 fn test_detail_cd_no_status_section() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -294,13 +295,13 @@ fn test_detail_cd_no_status_section() {
 
 #[test]
 fn test_detail_cd_no_status_hint_in_footer() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -315,13 +316,13 @@ fn test_detail_cd_no_status_hint_in_footer() {
 
 #[test]
 fn test_detail_cd_label_and_format() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -336,13 +337,13 @@ fn test_detail_cd_label_and_format() {
 
 #[test]
 fn test_detail_cd_rating() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let detail = common::make_cd_detail();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -356,12 +357,12 @@ fn test_detail_cd_rating() {
 #[test]
 fn test_detail_cd_description() {
     let detail = common::make_cd_detail();
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -378,10 +379,11 @@ fn test_detail_cd_description() {
 
 #[test]
 fn test_detail_loading_state() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
-    let text =
-        common::draw(|f| detail::render(f, &state, None, &theme, f.area(), &mut None, &mut None));
+    let text = common::draw(|f| {
+        detail::render(f, &mut state, None, &theme, f.area(), &mut None, &mut None)
+    });
     assert!(text.contains("Загрузка"), "loading text");
 }
 
@@ -391,13 +393,13 @@ fn test_detail_loading_state() {
 
 #[test]
 fn test_detail_book_basic() {
-    let state = UiState::default();
+    let mut state = UiState::default();
     let detail = common::make_book_detail();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),
@@ -430,12 +432,12 @@ fn test_detail_book_basic() {
 #[test]
 fn test_detail_book_minimal() {
     let detail = common::make_book_detail_minimal();
-    let state = UiState::default();
+    let mut state = UiState::default();
     let theme = common::make_theme();
     let text = common::draw(|f| {
         detail::render(
             f,
-            &state,
+            &mut state,
             Some(&detail),
             &theme,
             f.area(),

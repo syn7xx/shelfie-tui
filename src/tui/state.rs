@@ -1,6 +1,8 @@
 use std::str::FromStr;
 use std::time::Instant;
 
+use ratatui::layout::Rect;
+
 /// Type-safe item category — replaces string literals "movie"/"cd"/"game"/"book".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemType {
@@ -77,8 +79,13 @@ pub struct UiState {
     pub detail_rating_input: bool,
     pub detail_rating_val: String,
     pub detail_delete_confirm: bool,
+    /// Mouse-click regions populated during rendering, cleared on next render.
+    pub click_regions: Vec<ClickRegion>,
+    /// Which tab the mouse is currently hovering over (None = no tab).
+    pub hovered_tab: Option<usize>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ActiveScreen {
     Library,
     AddItem,
@@ -165,8 +172,36 @@ impl Default for UiState {
             detail_rating_input: false,
             detail_rating_val: String::new(),
             detail_delete_confirm: false,
+            click_regions: Vec::new(),
+            hovered_tab: None,
         }
     }
+}
+
+/// A clickable UI region.
+#[derive(Debug, Clone)]
+pub struct ClickRegion {
+    pub area: Rect,
+    pub target: ClickTarget,
+}
+
+/// What element was clicked.
+#[derive(Debug, Clone)]
+pub enum ClickTarget {
+    /// Switch to tab at index
+    Tab(usize),
+    /// Select list item at index
+    ListItem(usize),
+    /// Select add-item search result at index
+    AddResult(usize),
+    /// Select picker option at index (edition/platform)
+    PickerOption(usize),
+    /// Close current screen (back)
+    Close,
+    /// Confirm delete (y)
+    ConfirmDelete,
+    /// Cancel delete (n)
+    CancelDelete,
 }
 
 pub const TAB_NAMES: [&str; 4] = ["Фильмы", "Книги", "Игры", "Музыка"];

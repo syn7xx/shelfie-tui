@@ -103,6 +103,11 @@ impl Theme {
         Style::default().fg(self.tab_inactive)
     }
 
+    /// Subtle highlight when mouse hovers over a tab (accent color, no bold).
+    pub fn tab_hover_style(&self, tab: usize) -> Style {
+        Style::default().fg(self.accent_for_tab(tab))
+    }
+
     pub fn row_selected_style(&self) -> Style {
         Style::default().bg(self.selected_bg).fg(self.fg)
     }

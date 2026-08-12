@@ -2,7 +2,7 @@ mod input_add;
 mod input_detail;
 mod input_library;
 
-use crossterm::event::{self, Event, KeyCode};
+use crossterm::event::{self, Event, KeyCode, MouseButton, MouseEventKind};
 use ratatui::{
     Frame, Terminal,
     layout::Rect,
@@ -17,7 +17,7 @@ use std::time::Duration;
 use crate::db;
 use crate::tui::screens::{add_item, detail, help, library};
 use crate::tui::state::{
-    ActiveScreen, DetailData, ITEM_TYPES, ListItem, Notification, NotificationLevel,
+    ActiveScreen, ClickTarget, DetailData, ITEM_TYPES, ListItem, Notification, NotificationLevel,
     STATUS_FILTERS, TAB_CD, UiState, latin_key,
 };
 use crate::tui::theme::{Theme, ThemeName};
@@ -174,17 +174,22 @@ impl AppState {
     // ---- Render ----
 
     fn render(&mut self, f: &mut Frame) {
+        // Clear previous click regions; each screen re-populates them.
+        self.ui.click_regions.clear();
+
         let area = f.area();
         // Compute how many list rows fit on screen (same formula as in library::render_table).
         // area.height minus: header(3) + status_bar(1) + table overhead(4: borders+header+scrollbar)
         self.visible_rows = (area.height as usize).saturating_sub(8).max(1);
         match self.ui.screen {
-            ActiveScreen::Library => library::render(f, &self.ui, &self.items, &self.theme, area),
-            ActiveScreen::AddItem => add_item::render(f, &self.ui, &self.theme, area),
+            ActiveScreen::Library => {
+                library::render(f, &mut self.ui, &self.items, &self.theme, area)
+            }
+            ActiveScreen::AddItem => add_item::render(f, &mut self.ui, &self.theme, area),
             ActiveScreen::Detail => {
                 detail::render(
                     f,
-                    &self.ui,
+                    &mut self.ui,
                     self.detail_data.as_ref(),
                     &self.theme,
                     area,
@@ -192,7 +197,7 @@ impl AppState {
                     &mut self.cover_protocol,
                 );
             }
-            ActiveScreen::Help => help::render(f, &self.theme, area),
+            ActiveScreen::Help => help::render(f, &mut self.ui, &self.theme, area),
         }
 
         // Toast notification overlay
@@ -214,13 +219,17 @@ impl AppState {
         if !event::poll(Duration::from_millis(200))? {
             return Ok(());
         }
-        let Ok(event) = event::read() else {
-            return Ok(());
-        };
-        let Event::Key(key) = event else {
-            return Ok(());
-        };
+        let event = event::read()?;
 
+        match event {
+            Event::Key(key) => self.dispatch_key(key),
+            Event::Mouse(mouse) => self.dispatch_mouse(mouse),
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn dispatch_key(&mut self, key: crossterm::event::KeyEvent) {
         // Normalize Cyrillic to Latin for hotkeys only (not text input)
         let in_text = matches!(self.ui.screen, ActiveScreen::AddItem)
             || self.ui.search_active
@@ -242,7 +251,82 @@ impl AppState {
             ActiveScreen::Detail => self.input_detail(code),
             ActiveScreen::Help => self.input_help(code),
         }
-        Ok(())
+    }
+
+    fn dispatch_mouse(&mut self, mouse: crossterm::event::MouseEvent) {
+        let col = mouse.column;
+        let row = mouse.row;
+
+        // Track tab hover on mouse move / drag
+        if matches!(mouse.kind, MouseEventKind::Moved | MouseEventKind::Drag(_)) {
+            self.ui.hovered_tab = self
+                .ui
+                .click_regions
+                .iter()
+                .find(|r| {
+                    matches!(r.target, ClickTarget::Tab(_)) && point_in_rect(col, row, &r.area)
+                })
+                .and_then(|r| match r.target {
+                    ClickTarget::Tab(i) => Some(i),
+                    _ => None,
+                });
+            return;
+        }
+
+        // Handle scroll events (library list + add_item results)
+        if mouse.kind == MouseEventKind::ScrollDown {
+            if self.ui.screen == ActiveScreen::Library {
+                self.move_down(3);
+            } else if self.ui.screen == ActiveScreen::AddItem && self.ui.add_pending.is_none() {
+                let len = self.ui.add_results.len();
+                if len > 0 && self.ui.add_selected + 1 < len {
+                    self.ui.add_selected += 1;
+                    if self.ui.add_selected >= self.ui.add_scroll + self.visible_rows {
+                        self.ui.add_scroll = self
+                            .ui
+                            .add_selected
+                            .saturating_sub(self.visible_rows.saturating_sub(1));
+                    }
+                }
+            }
+            return;
+        }
+        if mouse.kind == MouseEventKind::ScrollUp {
+            if self.ui.screen == ActiveScreen::Library {
+                self.move_up(3);
+            } else if self.ui.screen == ActiveScreen::AddItem
+                && self.ui.add_pending.is_none()
+                && self.ui.add_selected > 0
+            {
+                self.ui.add_selected -= 1;
+                if self.ui.add_selected < self.ui.add_scroll {
+                    self.ui.add_scroll = self.ui.add_selected;
+                }
+            }
+            return;
+        }
+
+        // Only handle left clicks
+        if !matches!(mouse.kind, MouseEventKind::Down(MouseButton::Left)) {
+            return;
+        }
+
+        // Find the first click region that contains this point.
+        // Regions added later (on top) take priority, so iterate in reverse.
+        let target = self
+            .ui
+            .click_regions
+            .iter()
+            .rev()
+            .find(|r| point_in_rect(col, row, &r.area))
+            .map(|r| r.target.clone());
+
+        match self.ui.screen {
+            ActiveScreen::Library => self.input_library_mouse(target),
+            ActiveScreen::AddItem => self.input_add_mouse(target),
+            ActiveScreen::Detail => self.input_detail_mouse(target),
+            ActiveScreen::Help => self.input_help_mouse(target),
+        }
     }
 
     // ---- Helpers ----
@@ -321,4 +405,9 @@ impl AppState {
         }
         pos
     }
+}
+
+/// Check whether a terminal point (col, row) falls inside a rectangle.
+fn point_in_rect(col: u16, row: u16, rect: &Rect) -> bool {
+    col >= rect.left() && col < rect.right() && row >= rect.top() && row < rect.bottom()
 }

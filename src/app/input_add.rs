@@ -2,12 +2,46 @@ use crossterm::event::KeyCode;
 
 use crate::items;
 use crate::tui::state::{
-    ActiveScreen, EDITIONS, ITEM_TYPES, ItemType, NotificationLevel, PLATFORMS,
+    ActiveScreen, ClickTarget, EDITIONS, ITEM_TYPES, ItemType, NotificationLevel, PLATFORMS,
 };
 
 use super::AppState;
 
 impl AppState {
+    pub(super) fn input_add_mouse(&mut self, target: Option<ClickTarget>) {
+        // Edition / platform picker mode
+        if self.ui.add_pending.is_some() {
+            let max = match ITEM_TYPES[self.ui.active_tab] {
+                ItemType::Movie => EDITIONS.len(),
+                ItemType::Game => PLATFORMS.len(),
+                _ => 1,
+            };
+            match target {
+                Some(ClickTarget::PickerOption(idx)) if idx < max => {
+                    self.ui.add_selected = idx;
+                }
+                Some(ClickTarget::Close) => {
+                    self.ui.add_pending = None;
+                }
+                _ => {}
+            }
+            return;
+        }
+
+        match target {
+            Some(ClickTarget::AddResult(idx)) if idx < self.ui.add_results.len() => {
+                if self.ui.add_searching {
+                    return;
+                }
+                self.ui.add_selected = idx;
+            }
+            Some(ClickTarget::Close) => {
+                self.ui.add_error = None;
+                self.ui.screen = ActiveScreen::Library;
+            }
+            _ => {}
+        }
+    }
     pub(super) fn input_add(&mut self, code: KeyCode) {
         // Edition / platform picker mode
         if self.ui.add_pending.is_some() {

@@ -6,9 +6,10 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, Paragraph},
 };
 
+use crate::tui::state::{ClickRegion, ClickTarget};
 use crate::tui::theme::Theme;
 
-pub fn render(f: &mut Frame, theme: &Theme, area: Rect) {
+pub fn render(f: &mut Frame, state: &mut crate::tui::state::UiState, theme: &Theme, area: Rect) {
     let content: Vec<(&str, &[(&str, &str)])> = vec![
         (
             "Навигация",
@@ -87,6 +88,12 @@ pub fn render(f: &mut Frame, theme: &Theme, area: Rect) {
         .title_style(theme.header_style());
     f.render_widget(&block, modal_area);
     let inner = block.inner(modal_area);
+
+    // Close region covering the whole help modal
+    state.click_regions.push(ClickRegion {
+        area: modal_area,
+        target: ClickTarget::Close,
+    });
 
     let constraints: Vec<Constraint> = lines.iter().map(|_| Constraint::Length(1)).collect();
     let chunks = Layout::default().constraints(constraints).split(inner);

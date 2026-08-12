@@ -1,10 +1,32 @@
 use crossterm::event::KeyCode;
 
-use crate::tui::state::ActiveScreen;
+use crate::tui::state::{ActiveScreen, ClickTarget};
 
 use super::AppState;
 
 impl AppState {
+    pub(super) fn input_library_mouse(&mut self, target: Option<ClickTarget>) {
+        if self.ui.search_active {
+            return;
+        }
+        match target {
+            Some(ClickTarget::Tab(tab)) => self.switch_tab(tab),
+            Some(ClickTarget::ListItem(idx)) if idx < self.items.len() => {
+                self.ui.selected = idx;
+                // Open detail on click
+                self.ui.detail_id = self.items[idx].id.clone();
+                {
+                    let id = self.ui.detail_id.clone();
+                    self.load_detail_data(&id);
+                }
+                self.ui.detail_rating_input = false;
+                self.ui.detail_rating_val.clear();
+                self.ui.detail_delete_confirm = false;
+                self.ui.screen = ActiveScreen::Detail;
+            }
+            _ => {}
+        }
+    }
     pub(super) fn input_library(&mut self, code: KeyCode) {
         if self.ui.search_active {
             match code {

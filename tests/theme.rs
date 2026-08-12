@@ -16,11 +16,11 @@ fn test_library_renders_all_themes() {
         shelfie_tui::tui::theme::Theme::catppuccin_mocha(),
         shelfie_tui::tui::theme::Theme::dracula(),
     ];
-    let state = UiState::default();
+    let mut state = UiState::default();
     let items = common::make_movie_items();
 
     for theme in &themes {
-        let text = common::draw(|f| library::render(f, &state, &items, theme, f.area()));
+        let text = common::draw(|f| library::render(f, &mut state, &items, theme, f.area()));
         assert!(text.contains("Начало"), "movie visible in all themes");
     }
 }
@@ -32,8 +32,9 @@ fn test_help_renders_all_themes() {
         shelfie_tui::tui::theme::Theme::catppuccin_mocha(),
         shelfie_tui::tui::theme::Theme::dracula(),
     ];
+    let mut state = UiState::default();
     for theme in &themes {
-        let text = common::draw(|f| help::render(f, theme, f.area()));
+        let text = common::draw(|f| help::render(f, &mut state, theme, f.area()));
         assert!(text.contains("Справка"), "help renders in all themes");
     }
 }
@@ -45,13 +46,13 @@ fn test_detail_renders_all_themes() {
         shelfie_tui::tui::theme::Theme::catppuccin_mocha(),
         shelfie_tui::tui::theme::Theme::dracula(),
     ];
-    let state = UiState::default();
+    let mut state = UiState::default();
     let detail = common::make_movie_detail();
     for theme in &themes {
         let text = common::draw(|f| {
             detail::render(
                 f,
-                &state,
+                &mut state,
                 Some(&detail),
                 theme,
                 f.area(),

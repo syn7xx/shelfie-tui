@@ -8,7 +8,7 @@ use ratatui::{Frame, layout::Rect};
 
 const TAB_BOOK: usize = 1;
 
-pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
+pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
     // Edition / platform picker
     if state.add_pending.is_some() {
         if state.active_tab == TAB_GAME {

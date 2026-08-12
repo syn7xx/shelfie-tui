@@ -7,20 +7,21 @@ use ratatui::{
     Frame,
     layout::{Constraint, Layout, Rect},
     style::Modifier,
-    widgets::{Block, BorderType, Borders, Paragraph, Table, Tabs},
+    text::{Line, Span},
+    widgets::{Block, BorderType, Borders, Paragraph, Table},
 };
 
 use crate::tui::components;
 use crate::tui::state::{
-    ITEM_TYPES, ListItem, STATUS_FILTERS, TAB_CD, TAB_GAME, TAB_NAMES, UiState,
-    status_filter_labels,
+    ClickRegion, ClickTarget, ITEM_TYPES, ListItem, STATUS_FILTERS, TAB_CD, TAB_GAME, TAB_NAMES,
+    UiState, status_filter_labels,
 };
 use crate::tui::theme::Theme;
 
 const TAB_BOOK: usize = 1;
 const TAB_EMOJI: [&str; 4] = ["🎬", "📖", "🎮", "🎵"];
 
-pub fn render(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Theme, area: Rect) {
+pub fn render(f: &mut Frame, state: &mut UiState, items: &[ListItem], theme: &Theme, area: Rect) {
     let chunks = Layout::default()
         .constraints([
             Constraint::Length(3),
@@ -34,7 +35,15 @@ pub fn render(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Theme,
     render_status_bar(f, state, theme, chunks[2]);
 }
 
-fn render_header(f: &mut Frame, state: &UiState, item_count: usize, theme: &Theme, area: Rect) {
+/// Display width of a string in terminal columns.
+/// Supplementary-plane chars (emojis) count as 2, everything else as 1.
+fn display_width(s: &str) -> u16 {
+    s.chars()
+        .map(|c| if (c as u32) > 0xFFFF { 2u16 } else { 1u16 })
+        .sum()
+}
+
+fn render_header(f: &mut Frame, state: &mut UiState, item_count: usize, theme: &Theme, area: Rect) {
     let header_chunks = Layout::default()
         .constraints([Constraint::Length(1), Constraint::Length(1)])
         .split(area);
@@ -45,22 +54,49 @@ fn render_header(f: &mut Frame, state: &UiState, item_count: usize, theme: &Them
         header_chunks[0],
     );
 
-    let tab_labels: Vec<String> = TAB_EMOJI
-        .iter()
-        .zip(TAB_NAMES.iter())
-        .map(|(e, n)| format!("{} {}", e, n))
-        .collect();
+    // Build a single Line from styled Span's — visually identical to the original
+    // Tabs widget, but with per-tab style control (enables hover highlighting).
+    let tab_area = header_chunks[1];
+    let mut spans: Vec<Span> = Vec::new();
+    let mut cursor_x = tab_area.x;
 
-    let tabs = Tabs::new(tab_labels)
-        .select(state.active_tab)
-        .style(theme.tab_inactive_style())
-        .highlight_style(theme.tab_active_style(state.active_tab))
-        .divider("│");
+    for i in 0..4 {
+        let label = format!("{} {}", TAB_EMOJI[i], TAB_NAMES[i]);
+        let label_width = display_width(&label);
 
-    f.render_widget(tabs, header_chunks[1]);
+        let style = if i == state.active_tab {
+            theme.tab_active_style(i)
+        } else if state.hovered_tab == Some(i) {
+            theme.tab_hover_style(i)
+        } else {
+            theme.tab_inactive_style()
+        };
+
+        spans.push(Span::styled(label, style));
+
+        // Click region covers exactly the label text
+        state.click_regions.push(ClickRegion {
+            area: Rect {
+                x: cursor_x,
+                y: tab_area.y,
+                width: label_width,
+                height: 1,
+            },
+            target: ClickTarget::Tab(i),
+        });
+        cursor_x += label_width;
+
+        if i < 3 {
+            spans.push(Span::styled(" │ ", theme.tab_inactive_style()));
+            cursor_x += 3; // divider " │ " is 3 columns
+        }
+    }
+
+    let line = Line::from(spans);
+    f.render_widget(Paragraph::new(line), tab_area);
 }
 
-fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Theme, area: Rect) {
+fn render_table(f: &mut Frame, state: &mut UiState, items: &[ListItem], theme: &Theme, area: Rect) {
     if items.is_empty() {
         let block = Block::default()
             .borders(Borders::ALL)
@@ -121,6 +157,20 @@ fn render_table(f: &mut Frame, state: &UiState, items: &[ListItem], theme: &Them
 
     f.render_widget(table, main_chunks[0]);
     components::render_scrollbar(f, main_chunks[1], scroll, items.len(), visible_rows, theme);
+
+    // Register list item click regions (data rows only)
+    for i in 0..visible.len() {
+        let global_idx = visible_start + i;
+        state.click_regions.push(ClickRegion {
+            area: Rect {
+                x: main_chunks[0].x + 1,
+                y: main_chunks[0].y + 2 + i as u16,
+                width: main_chunks[0].width.saturating_sub(2),
+                height: 1,
+            },
+            target: ClickTarget::ListItem(global_idx),
+        });
+    }
 }
 
 fn render_status_bar(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {

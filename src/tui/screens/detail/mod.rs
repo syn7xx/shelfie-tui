@@ -15,12 +15,12 @@ use ratatui_image::{
 };
 
 use crate::tui::components;
-use crate::tui::state::{DetailData, ItemType, UiState};
+use crate::tui::state::{ClickRegion, ClickTarget, DetailData, ItemType, UiState};
 use crate::tui::theme::Theme;
 
 pub fn render(
     f: &mut Frame,
-    state: &UiState,
+    state: &mut UiState,
     data: Option<&DetailData>,
     theme: &Theme,
     area: Rect,
@@ -46,6 +46,27 @@ pub fn render(
                     .centered(),
                 chunks[1],
             );
+
+            // Click regions: [y] on left, [n] on right
+            let mid = inner.x + inner.width / 2;
+            state.click_regions.push(ClickRegion {
+                area: Rect {
+                    x: inner.x,
+                    y: chunks[1].y,
+                    width: mid - inner.x,
+                    height: 1,
+                },
+                target: ClickTarget::ConfirmDelete,
+            });
+            state.click_regions.push(ClickRegion {
+                area: Rect {
+                    x: mid,
+                    y: chunks[1].y,
+                    width: inner.width - (mid - inner.x),
+                    height: 1,
+                },
+                target: ClickTarget::CancelDelete,
+            });
         }
         return;
     }
@@ -65,6 +86,12 @@ pub fn render(
         .title_style(theme.header_style());
     let inner = block.inner(area);
     f.render_widget(block, area);
+
+    // Register close region on the detail area
+    state.click_regions.push(ClickRegion {
+        area,
+        target: ClickTarget::Close,
+    });
 
     if let Some(d) = data {
         let build_lines = |d: &DetailData, width: usize| match d.item_type {

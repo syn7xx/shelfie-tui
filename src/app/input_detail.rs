@@ -4,35 +4,44 @@ use crossterm::event::KeyCode;
 use ratatui_image::picker::Picker;
 
 use crate::db;
-use crate::tui::state::{ActiveScreen, DetailData, ItemType, NotificationLevel, TAB_CD};
+use crate::tui::state::{
+    ActiveScreen, ClickTarget, DetailData, ItemType, NotificationLevel, TAB_CD,
+};
 
 use super::AppState;
 
 impl AppState {
+    pub(super) fn input_detail_mouse(&mut self, target: Option<ClickTarget>) {
+        if self.ui.detail_delete_confirm {
+            match target {
+                Some(ClickTarget::ConfirmDelete) => self.do_delete_current_item(),
+                Some(ClickTarget::CancelDelete | ClickTarget::Close) => {
+                    self.ui.detail_delete_confirm = false;
+                }
+                _ => {}
+            }
+            return;
+        }
+
+        if self.ui.detail_rating_input {
+            if let Some(ClickTarget::Close) = target {
+                self.ui.detail_rating_input = false;
+                self.ui.detail_rating_val.clear();
+            }
+            return;
+        }
+
+        if let Some(ClickTarget::Close) = target {
+            self.ui.screen = ActiveScreen::Library;
+            self.needs_load = true;
+        }
+    }
+
     pub(super) fn input_detail(&mut self, code: KeyCode) {
         if self.ui.detail_delete_confirm {
             match code {
                 KeyCode::Char('y') | KeyCode::Char('Y') => {
-                    let id = self.ui.detail_id.clone();
-                    let title = self
-                        .detail_data
-                        .as_ref()
-                        .map(|d| d.title.clone())
-                        .unwrap_or_default();
-                    // Delete cover file from disk if it exists
-                    if let Some(ref cover_path) = self
-                        .detail_data
-                        .as_ref()
-                        .and_then(|d| d.cover_path.as_ref())
-                    {
-                        let _ = std::fs::remove_file(cover_path);
-                    }
-                    let _ = self
-                        .rt
-                        .block_on(async { db::queries::delete_item(&self.db, &id).await });
-                    self.notify(format!("Удалено: {}", title), NotificationLevel::Warning);
-                    self.ui.screen = ActiveScreen::Library;
-                    self.needs_load = true;
+                    self.do_delete_current_item();
                 }
                 KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
                     self.ui.detail_delete_confirm = false;
@@ -110,6 +119,33 @@ impl AppState {
     }
 
     pub(super) fn input_help(&mut self, _code: KeyCode) {
+        self.ui.screen = ActiveScreen::Library;
+        self.needs_load = true;
+    }
+
+    pub(super) fn input_help_mouse(&mut self, _target: Option<ClickTarget>) {
+        self.ui.screen = ActiveScreen::Library;
+        self.needs_load = true;
+    }
+
+    fn do_delete_current_item(&mut self) {
+        let id = self.ui.detail_id.clone();
+        let title = self
+            .detail_data
+            .as_ref()
+            .map(|d| d.title.clone())
+            .unwrap_or_default();
+        if let Some(ref cover_path) = self
+            .detail_data
+            .as_ref()
+            .and_then(|d| d.cover_path.as_ref())
+        {
+            let _ = std::fs::remove_file(cover_path);
+        }
+        let _ = self
+            .rt
+            .block_on(async { db::queries::delete_item(&self.db, &id).await });
+        self.notify(format!("Удалено: {}", title), NotificationLevel::Warning);
         self.ui.screen = ActiveScreen::Library;
         self.needs_load = true;
     }

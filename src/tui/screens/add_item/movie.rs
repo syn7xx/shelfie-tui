@@ -1,5 +1,5 @@
 use crate::tui::components;
-use crate::tui::state::{TAB_GAME, UiState};
+use crate::tui::state::{ClickRegion, ClickTarget, TAB_GAME, UiState};
 use crate::tui::theme::Theme;
 use ratatui::{
     Frame,
@@ -8,7 +8,7 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, List, ListItem as RListItem, Paragraph},
 };
 
-pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
+pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
@@ -24,6 +24,12 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
         .title_style(theme.header_style());
     let inner = block.inner(area);
     f.render_widget(block, area);
+
+    // Close region covers the whole screen; specific regions override
+    state.click_regions.push(ClickRegion {
+        area,
+        target: ClickTarget::Close,
+    });
 
     let chunks = Layout::default()
         .constraints([
@@ -78,7 +84,7 @@ pub fn render(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
     );
 }
 
-fn render_results(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
+fn render_results(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
     let total = state.add_results.len();
     let visible_rows = (area.height as usize).saturating_sub(1);
     let max_scroll = total.saturating_sub(visible_rows);
@@ -135,12 +141,25 @@ fn render_results(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
     if total > visible_rows {
         components::render_scrollbar(f, list_chunks[1], scroll, total, visible_rows, theme);
     }
+
+    // Register click regions for search results
+    for i in 0..(end - scroll) {
+        state.click_regions.push(ClickRegion {
+            area: Rect {
+                x: list_chunks[0].x,
+                y: list_chunks[0].y + i as u16,
+                width: list_chunks[0].width,
+                height: 1,
+            },
+            target: ClickTarget::AddResult(scroll + i),
+        });
+    }
 }
 
 /// Generic picker — used for movie edition type and game platform selection.
 pub fn render_picker(
     f: &mut Frame,
-    state: &UiState,
+    state: &mut UiState,
     theme: &Theme,
     area: Rect,
     title: &str,
@@ -194,6 +213,25 @@ pub fn render_picker(
         .collect();
 
     f.render_widget(List::new(list_items), chunks[1]);
+
+    // Register click regions for picker options
+    for i in 0..items.len() {
+        state.click_regions.push(ClickRegion {
+            area: Rect {
+                x: chunks[1].x,
+                y: chunks[1].y + i as u16,
+                width: chunks[1].width,
+                height: 1,
+            },
+            target: ClickTarget::PickerOption(i),
+        });
+    }
+
+    // Close region for the entire modal
+    state.click_regions.push(ClickRegion {
+        area,
+        target: ClickTarget::Close,
+    });
 
     let hint = if let Some(ref err) = state.add_error {
         format!("⚠ {}", err)
