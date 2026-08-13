@@ -11,17 +11,25 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, Paragraph, Table},
 };
 
+use crate::config::Config;
 use crate::i18n::{self, Message};
 use crate::tui::components;
 use crate::tui::state::{
-    ClickRegion, ClickTarget, ITEM_TYPES, ListItem, STATUS_FILTERS, TAB_CD, TAB_GAME, UiState,
+    ClickRegion, ClickTarget, ITEM_TYPES, ListItem, STATUS_FILTERS, TAB_BOOK, TAB_CD, TAB_GAME,
+    UiState,
 };
 use crate::tui::theme::Theme;
 
-const TAB_BOOK: usize = 1;
 const TAB_EMOJI: [&str; 4] = ["🎬", "📖", "🎮", "🎵"];
 
-pub fn render(f: &mut Frame, state: &mut UiState, items: &[ListItem], theme: &Theme, area: Rect) {
+pub fn render(
+    f: &mut Frame,
+    state: &mut UiState,
+    items: &[ListItem],
+    theme: &Theme,
+    area: Rect,
+    config: &Config,
+) {
     let chunks = Layout::default()
         .constraints([
             Constraint::Length(3),
@@ -30,7 +38,7 @@ pub fn render(f: &mut Frame, state: &mut UiState, items: &[ListItem], theme: &Th
         ])
         .split(area);
 
-    render_header(f, state, items.len(), theme, chunks[0]);
+    render_header(f, state, items.len(), theme, chunks[0], config);
     render_table(f, state, items, theme, chunks[1]);
     render_status_bar(f, state, theme, chunks[2]);
 }
@@ -43,7 +51,14 @@ fn display_width(s: &str) -> u16 {
         .sum()
 }
 
-fn render_header(f: &mut Frame, state: &mut UiState, item_count: usize, theme: &Theme, area: Rect) {
+fn render_header(
+    f: &mut Frame,
+    state: &mut UiState,
+    item_count: usize,
+    theme: &Theme,
+    area: Rect,
+    config: &Config,
+) {
     let header_chunks = Layout::default()
         .constraints([Constraint::Length(1), Constraint::Length(1)])
         .split(area);
@@ -64,7 +79,9 @@ fn render_header(f: &mut Frame, state: &mut UiState, item_count: usize, theme: &
     let mut spans: Vec<Span> = Vec::new();
     let mut cursor_x = tab_area.x;
 
-    for i in 0..4 {
+    let visible_tabs = config.tabs.visible_indices();
+    let last = visible_tabs.len().saturating_sub(1);
+    for (pos, &i) in visible_tabs.iter().enumerate() {
         let label = format!(
             "{} {}",
             TAB_EMOJI[i],
@@ -94,7 +111,7 @@ fn render_header(f: &mut Frame, state: &mut UiState, item_count: usize, theme: &
         });
         cursor_x += label_width;
 
-        if i < 3 {
+        if pos < last {
             spans.push(Span::styled(" │ ", theme.tab_inactive_style()));
             cursor_x += 3; // divider " │ " is 3 columns
         }

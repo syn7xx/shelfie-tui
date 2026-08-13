@@ -89,6 +89,7 @@ impl AppState {
             data_dir,
             ui: UiState {
                 locale: config.language,
+                active_tab: config.tabs.visible_indices()[0],
                 ..UiState::default()
             },
             items: Vec::new(),
@@ -188,9 +189,14 @@ impl AppState {
         // area.height minus: header(3) + status_bar(1) + table overhead(4: borders+header+scrollbar)
         self.visible_rows = (area.height as usize).saturating_sub(8).max(1);
         match self.ui.screen {
-            ActiveScreen::Library => {
-                library::render(f, &mut self.ui, &self.items, &self.theme, area)
-            }
+            ActiveScreen::Library => library::render(
+                f,
+                &mut self.ui,
+                &self.items,
+                &self.theme,
+                area,
+                &self.config,
+            ),
             ActiveScreen::AddItem => add_item::render(f, &mut self.ui, &self.theme, area),
             ActiveScreen::Detail => {
                 detail::render(
@@ -349,6 +355,30 @@ impl AppState {
             self.ui.selected = 0;
             self.ui.scroll = 0;
             self.needs_load = true;
+        }
+    }
+
+    /// Cycle the active tab to the next/previous *visible* tab, wrapping around.
+    fn cycle_tab(&mut self, forward: bool) {
+        let visible = self.config.tabs.visible_indices();
+        let pos = visible
+            .iter()
+            .position(|&t| t == self.ui.active_tab)
+            .unwrap_or(0);
+        let offset = if forward {
+            (pos + 1) % visible.len()
+        } else {
+            (pos + visible.len() - 1) % visible.len()
+        };
+        self.switch_tab(visible[offset]);
+    }
+
+    /// Ensure the active tab is still visible after tabs are toggled in settings.
+    /// Falls back to the first visible tab and reloads when the current tab was hidden.
+    fn ensure_active_tab_visible(&mut self) {
+        let visible = self.config.tabs.visible_indices();
+        if !visible.contains(&self.ui.active_tab) {
+            self.switch_tab(visible[0]);
         }
     }
 

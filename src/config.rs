@@ -80,6 +80,24 @@ impl TabsConfig {
             .filter(|v| **v)
             .count()
     }
+
+    /// Indices (into `crate::tui::state::ITEM_TYPES`) of the tabs that should be
+    /// rendered, in display order. Never empty: falls back to all tabs if the
+    /// config is somehow left with none visible (UI prevents this normally).
+    pub fn visible_indices(&self) -> Vec<usize> {
+        let indices: Vec<usize> = crate::tui::state::ITEM_TYPES
+            .iter()
+            .enumerate()
+            .filter(|(_, item_type)| self.get(**item_type))
+            .map(|(i, _)| i)
+            .collect();
+
+        if indices.is_empty() {
+            (0..crate::tui::state::ITEM_TYPES.len()).collect()
+        } else {
+            indices
+        }
+    }
 }
 
 /// Selected metadata provider per entity type.

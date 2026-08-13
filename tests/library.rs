@@ -9,7 +9,16 @@ use shelfie_tui::tui::{
 fn test_library_empty_movies() {
     let mut state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Нет записей"), "empty hint");
     assert!(text.contains("Нажмите"), "press a to add");
     assert!(text.contains("shelfie"), "header with record count");
@@ -21,7 +30,16 @@ fn test_library_empty_music() {
     let mut state = UiState::default();
     state.active_tab = 3;
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Нет записей"), "empty hint");
     assert!(text.contains("🎵"), "music tab emoji");
 }
@@ -30,11 +48,36 @@ fn test_library_empty_music() {
 fn test_library_shows_all_tabs() {
     let mut state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Фильмы"), "movies tab");
     assert!(text.contains("Книги"), "books tab");
     assert!(text.contains("Игры"), "games tab");
     assert!(text.contains("Музыка"), "music tab");
+}
+
+#[test]
+fn test_library_hides_disabled_tabs() {
+    let mut state = UiState::default();
+    let theme = common::make_theme();
+    let mut config = common::make_config();
+    config.tabs.book = false;
+    config.tabs.cd = false;
+
+    let text =
+        common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area(), &config));
+    assert!(text.contains("Фильмы"), "movies tab still visible");
+    assert!(text.contains("Игры"), "games tab still visible");
+    assert!(!text.contains("Книги"), "books tab hidden");
+    assert!(!text.contains("Музыка"), "music tab hidden");
 }
 
 // ── Column Headers ──
@@ -44,7 +87,16 @@ fn test_library_movie_columns() {
     let mut state = UiState::default();
     let theme = common::make_theme();
     let items = common::make_movie_items();
-    let text = common::draw(|f| library::render(f, &mut state, &items, &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &items,
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Название"), "title col");
     assert!(text.contains("Год"), "year col");
     assert!(text.contains("Статус"), "status col");
@@ -57,7 +109,16 @@ fn test_library_music_columns() {
     state.active_tab = 3;
     let theme = common::make_theme();
     let items = common::make_cd_items();
-    let text = common::draw(|f| library::render(f, &mut state, &items, &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &items,
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Название"), "title col");
     assert!(text.contains("Артист"), "artist col");
     assert!(text.contains("Тип"), "type col");
@@ -70,7 +131,16 @@ fn test_library_movie_items_visible() {
     let mut state = UiState::default();
     let theme = common::make_theme();
     let items = common::make_movie_items();
-    let text = common::draw(|f| library::render(f, &mut state, &items, &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &items,
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("2 записей"), "record count");
     assert!(text.contains("Начало"), "first title");
     assert!(text.contains("2010"), "year");
@@ -85,7 +155,16 @@ fn test_library_cd_items_visible() {
     state.active_tab = 3;
     let theme = common::make_theme();
     let items = common::make_cd_items();
-    let text = common::draw(|f| library::render(f, &mut state, &items, &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &items,
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Random Access Memories"), "CD title");
     assert!(text.contains("Daft Punk"), "artist");
     assert!(text.contains("LP"), "album type");
@@ -97,7 +176,16 @@ fn test_library_cd_items_visible() {
 fn test_library_status_bar_movies() {
     let mut state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("q:выход"), "quit hint");
     assert!(text.contains("a:добавить"), "add hint");
     assert!(text.contains("/:поиск"), "search hint");
@@ -111,7 +199,16 @@ fn test_library_status_bar_music_no_filter() {
     let mut state = UiState::default();
     state.active_tab = 3;
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(!text.contains("f:фильтр"), "music has no filter");
     assert!(text.contains("q:выход"), "quit hint");
 }
@@ -121,11 +218,29 @@ fn test_library_status_bar_filter_label() {
     let mut state = UiState::default();
     state.status_filter = "in_progress".into();
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("смотрю"), "filter label смотрю");
 
     state.status_filter = "done".into();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("готово"), "filter label готово");
 }
 
@@ -137,7 +252,16 @@ fn test_library_search_active() {
     state.search_active = true;
     state.search_query = "Matrix".into();
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("поиск:"), "search indicator");
     assert!(text.contains("Matrix"), "search query");
     assert!(text.contains("Enter: применить"), "confirm hint");
@@ -165,7 +289,16 @@ fn test_library_many_items() {
     }
     let mut state = UiState::default();
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &items, &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &items,
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("50 записей"), "50 records");
     assert!(text.contains("Фильм №1"), "first item");
     assert!(!text.contains("Нет записей"), "not empty");
@@ -192,7 +325,16 @@ fn test_library_scrolled() {
     state.selected = 29;
     state.scroll = 10;
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &items, &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &items,
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Item "), "items should be visible");
     assert!(text.contains("30 записей"), "correct count");
 }
@@ -206,7 +348,16 @@ fn test_library_empty_books() {
     let mut state = UiState::default();
     state.active_tab = 1;
     let theme = common::make_theme();
-    let text = common::draw(|f| library::render(f, &mut state, &Vec::new(), &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &Vec::new(),
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Нет записей"), "empty hint");
     assert!(text.contains("📖"), "book tab emoji");
 }
@@ -217,7 +368,16 @@ fn test_library_book_columns() {
     state.active_tab = 1;
     let theme = common::make_theme();
     let items = common::make_book_items();
-    let text = common::draw(|f| library::render(f, &mut state, &items, &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &items,
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("Название"), "title col");
     assert!(text.contains("Год"), "year col");
     assert!(text.contains("Автор"), "author col");
@@ -230,7 +390,16 @@ fn test_library_book_items_visible() {
     state.active_tab = 1;
     let theme = common::make_theme();
     let items = common::make_book_items();
-    let text = common::draw(|f| library::render(f, &mut state, &items, &theme, f.area()));
+    let text = common::draw(|f| {
+        library::render(
+            f,
+            &mut state,
+            &items,
+            &theme,
+            f.area(),
+            &common::make_config(),
+        )
+    });
     assert!(text.contains("2 записей"), "record count");
     assert!(text.contains("Мастер и Маргарита"), "first title");
     assert!(text.contains("1966"), "first year");

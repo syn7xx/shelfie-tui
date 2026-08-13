@@ -3,11 +3,9 @@ mod cd;
 mod movie;
 
 use crate::i18n::{self, Message};
-use crate::tui::state::{TAB_CD, TAB_GAME, TAB_MOVIE, UiState};
+use crate::tui::state::{TAB_BOOK, TAB_CD, TAB_GAME, TAB_MOVIE, UiState};
 use crate::tui::theme::Theme;
 use ratatui::{Frame, layout::Rect};
-
-const TAB_BOOK: usize = 1;
 
 pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
     // Edition / platform picker

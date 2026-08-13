@@ -56,22 +56,8 @@ impl AppState {
         match code {
             KeyCode::Char('q') => self.running = false,
             KeyCode::Esc => self.running = false,
-            KeyCode::Left => {
-                let prev = if self.ui.active_tab == 0 {
-                    3
-                } else {
-                    self.ui.active_tab - 1
-                };
-                self.switch_tab(prev);
-            }
-            KeyCode::Right => {
-                let next = if self.ui.active_tab == 3 {
-                    0
-                } else {
-                    self.ui.active_tab + 1
-                };
-                self.switch_tab(next);
-            }
+            KeyCode::Left => self.cycle_tab(false),
+            KeyCode::Right => self.cycle_tab(true),
             KeyCode::Down => self.move_down(1),
             KeyCode::Up => self.move_up(1),
             KeyCode::Home => {

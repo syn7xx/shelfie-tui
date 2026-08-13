@@ -147,5 +147,6 @@ impl AppState {
         self.theme_name = ThemeName::from_str(&self.config.theme).unwrap_or(ThemeName::TokyoNight);
         self.theme = crate::tui::theme::Theme::from_name(self.theme_name);
         self.ui.locale = self.config.language;
+        self.ensure_active_tab_visible();
     }
 }

@@ -20,7 +20,16 @@ fn test_library_renders_all_themes() {
     let items = common::make_movie_items();
 
     for theme in &themes {
-        let text = common::draw(|f| library::render(f, &mut state, &items, theme, f.area()));
+        let text = common::draw(|f| {
+            library::render(
+                f,
+                &mut state,
+                &items,
+                theme,
+                f.area(),
+                &common::make_config(),
+            )
+        });
         assert!(text.contains("Начало"), "movie visible in all themes");
     }
 }

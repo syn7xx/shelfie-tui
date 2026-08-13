@@ -230,6 +230,7 @@ pub const ITEM_TYPES: [ItemType; 4] = [
     ItemType::Cd,
 ];
 pub const TAB_MOVIE: usize = 0;
+pub const TAB_BOOK: usize = 1;
 pub const TAB_GAME: usize = 2;
 pub const TAB_CD: usize = 3;
 pub const STATUS_FILTERS: [&str; 5] = ["all", "planned", "in_progress", "done", "dropped"];

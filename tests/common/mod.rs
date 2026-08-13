@@ -40,6 +40,10 @@ pub fn make_theme() -> shelfie_tui::tui::theme::Theme {
     shelfie_tui::tui::theme::Theme::default()
 }
 
+pub fn make_config() -> shelfie_tui::config::Config {
+    shelfie_tui::config::Config::default()
+}
+
 pub fn make_movie_items() -> Vec<ListItem> {
     vec![
         ListItem {
