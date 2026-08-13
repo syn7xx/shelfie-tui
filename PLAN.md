@@ -45,9 +45,14 @@ shelfie-tui/
 │   │   ├── mod.rs
 │   │   ├── input_add.rs
 │   │   ├── input_detail.rs
-│   │   └── input_library.rs
+│   │   ├── input_library.rs
+│   │   └── input_settings.rs
 │   ├── error.rs
-│   ├── config.rs
+│   ├── config.rs             # config.toml: тема, язык, вкладки, провайдеры
+│   ├── i18n/                 # Message-ключи + ru/en переводы
+│   │   ├── mod.rs
+│   │   ├── ru.rs
+│   │   └── en.rs
 │   ├── db/
 │   │   ├── mod.rs
 │   │   ├── models.rs         # LibraryItem, MovieDetails, CdDetails, GameDetails, BookDetails
@@ -76,15 +81,19 @@ shelfie-tui/
 │           ├── mod.rs
 │           ├── library/      # mod.rs, movie.rs, book.rs, game.rs, cd.rs
 │           ├── detail/       # mod.rs, movie.rs, book.rs, game.rs, cd.rs, helpers.rs
-│           ├── add_item/     # mod.rs, movie.rs, book.rs
+│           ├── add_item/     # mod.rs, movie.rs, book.rs, cd.rs
+│           ├── settings/     # mod.rs, general.rs, tabs.rs, providers.rs
 │           └── help.rs
-├── tests/                    # Интеграционные тесты (termwright)
+├── tests/                    # Интеграционные тесты
 │   ├── common/
 │   ├── add_item.rs
+│   ├── config.rs
 │   ├── cover_test.rs
 │   ├── detail.rs
 │   ├── help.rs
 │   ├── library.rs
+│   ├── provider.rs
+│   ├── settings.rs
 │   ├── state.rs
 │   └── theme.rs
 └── scripts/                  # Shell-хуки (резерв)
@@ -151,11 +160,13 @@ shelfie-tui/
 - [x] Мышь
 - [x] Тосты-уведомления (2 сек)
 - [ ] Оффлайн-режим
-- [ ] `config.toml`
+- [x] `config.toml` (тема, язык, вкладки, провайдеры, TMDB API-ключ)
+- [x] Окно настроек (`o`): тема, язык, видимые вкладки, выбор провайдера
+- [x] i18n (ru/en) — все строки интерфейса через `i18n::Message`
 - [ ] Импорт/экспорт JSON
 - [ ] tracing в файл
 - [x] Карусельная навигация (зацикливание ↑/↓ в списках)
-- [x] Интеграционные тесты (67 тестов, termwright)
+- [x] Интеграционные тесты (79 тестов)
 
 ---
 
@@ -214,6 +225,7 @@ pub const PLATFORMS: [&str; 9] = [
 | `f`               | Фильтр по статусу (не для музыки)   |
 | `F`               | Сброс фильтров                      |
 | `t`               | Сменить тему                        |
+| `o`               | Открыть настройки                   |
 | `PgUp`/`PgDn`     | Скролл страницами                   |
 | `Home`/`End`      | Начало / конец списка               |
 
@@ -233,5 +245,5 @@ pub const PLATFORMS: [&str; 9] = [
 - [x] Фаза 0: Scaffold
 - [x] Фаза 1: MVP (фильмы + музыка, темы, декомпозиция)
 - [x] Фаза 2: Alpha (игры ✅, книги ✅)
-- [ ] Фаза 3: Beta
+- [ ] Фаза 3: Beta (осталось: оффлайн-режим, импорт/экспорт, tracing)
 - [ ] Фаза 4: Release

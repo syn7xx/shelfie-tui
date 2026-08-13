@@ -3,6 +3,7 @@ use ratatui::{
     widgets::{Cell, Row},
 };
 
+use crate::i18n::{self, Locale, Message};
 use crate::tui::state::ListItem;
 use crate::tui::theme::Theme;
 
@@ -11,12 +12,13 @@ pub fn build_table<'a>(
     items: &[(usize, &'a ListItem)],
     selected: usize,
     theme: &Theme,
+    locale: Locale,
 ) -> (Row<'a>, Vec<Row<'a>>, Vec<Constraint>) {
     let header = Row::new([
-        Cell::from("Название"),
-        Cell::from("Год"),
-        Cell::from("Артист"),
-        Cell::from("Тип"),
+        Cell::from(i18n::t(locale, Message::ColTitle)),
+        Cell::from(i18n::t(locale, Message::ColYear)),
+        Cell::from(i18n::t(locale, Message::ColArtist)),
+        Cell::from(i18n::t(locale, Message::ColType)),
         Cell::from("★"),
     ]);
 

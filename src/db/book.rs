@@ -4,7 +4,6 @@ use uuid::Uuid;
 
 use super::queries::get_item;
 
-#[allow(dead_code)]
 pub async fn find_duplicate_book(
     pool: &SqlitePool,
     title: &str,
@@ -22,7 +21,6 @@ pub async fn find_duplicate_book(
     .await
 }
 
-#[allow(dead_code)]
 pub async fn create_book(
     pool: &SqlitePool,
     title: &str,
@@ -67,7 +65,6 @@ pub async fn create_book(
     get_item(pool, &id).await.map(|o| o.unwrap())
 }
 
-#[allow(dead_code)]
 pub async fn get_book_details(
     pool: &SqlitePool,
     item_id: &str,

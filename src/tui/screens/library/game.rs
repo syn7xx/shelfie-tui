@@ -4,7 +4,8 @@ use ratatui::{
     widgets::{Cell, Row},
 };
 
-use crate::tui::state::{ItemType, ListItem, status_label};
+use crate::i18n::{self, Locale, Message};
+use crate::tui::state::{ItemType, ListItem};
 use crate::tui::theme::Theme;
 
 /// Build game-table rows and header. Games have status + platform column.
@@ -12,11 +13,12 @@ pub fn build_table<'a>(
     items: &[(usize, &'a ListItem)],
     selected: usize,
     theme: &Theme,
+    locale: Locale,
 ) -> (Row<'a>, Vec<Row<'a>>, Vec<Constraint>) {
     let header = Row::new([
-        Cell::from("Название"),
-        Cell::from("Статус"),
-        Cell::from("Платформа"),
+        Cell::from(i18n::t(locale, Message::ColTitle)),
+        Cell::from(i18n::t(locale, Message::ColStatus)),
+        Cell::from(i18n::t(locale, Message::ColPlatform)),
         Cell::from("★"),
     ]);
 
@@ -29,7 +31,7 @@ pub fn build_table<'a>(
             } else {
                 theme.row_style(global % 2 == 0)
             };
-            let label = status_label(ItemType::Game, &item.status);
+            let label = i18n::status_label(locale, ItemType::Game, &item.status);
             let status_style = Style::default()
                 .fg(theme.status_color(&item.status))
                 .bg(base.bg.unwrap_or(theme.bg));

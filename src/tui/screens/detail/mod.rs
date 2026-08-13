@@ -14,6 +14,7 @@ use ratatui_image::{
     FilterType, Resize, StatefulImage, picker::Picker, protocol::StatefulProtocol,
 };
 
+use crate::i18n::{self, Locale, Message};
 use crate::tui::components;
 use crate::tui::state::{ClickRegion, ClickTarget, DetailData, ItemType, UiState};
 use crate::tui::theme::Theme;
@@ -30,18 +31,23 @@ pub fn render(
     // Delete confirmation modal
     if state.detail_delete_confirm {
         if let Some(d) = data {
-            let inner = components::render_modal_frame(f, area, " ⚠ Удаление ", theme);
+            let inner = components::render_modal_frame(
+                f,
+                area,
+                i18n::t(state.locale, Message::DetailDeleteTitle),
+                theme,
+            );
             let chunks = Layout::default()
                 .constraints([Constraint::Length(2), Constraint::Length(1)])
                 .split(inner);
 
-            let msg = format!("Удалить \"{}\"?", d.title);
+            let msg = i18n::fmt(state.locale, Message::DetailDeleteConfirm, &d.title);
             f.render_widget(
                 Paragraph::new(msg).style(theme.header_style()).centered(),
                 chunks[0],
             );
             f.render_widget(
-                Paragraph::new("  [ y ] да     [ n ] нет  ")
+                Paragraph::new(i18n::t(state.locale, Message::DetailDeleteHint))
                     .style(theme.muted_style())
                     .centered(),
                 chunks[1],
@@ -82,7 +88,7 @@ pub fn render(
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.border_style())
-        .title(format!(" {} Детали ", title_emoji))
+        .title(i18n::fmt(state.locale, Message::DetailTitle, title_emoji))
         .title_style(theme.header_style());
     let inner = block.inner(area);
     f.render_widget(block, area);
@@ -121,7 +127,14 @@ pub fn render(
                     width: columns[0].width.saturating_sub(2),
                     height: columns[0].height.saturating_sub(2),
                 };
-                render_cover(f, cover_path, &cover_area, cover_picker, cover_protocol);
+                render_cover(
+                    f,
+                    cover_path,
+                    &cover_area,
+                    cover_picker,
+                    cover_protocol,
+                    state.locale,
+                );
 
                 // Text content next to cover, fixed width
                 let inner_width = columns[2].width as usize;
@@ -151,7 +164,8 @@ pub fn render(
         }
     } else {
         f.render_widget(
-            Paragraph::new("Загрузка...").style(theme.muted_style()),
+            Paragraph::new(i18n::t(state.locale, Message::DetailLoading))
+                .style(theme.muted_style()),
             inner,
         );
     }
@@ -163,11 +177,12 @@ fn render_cover(
     area: &Rect,
     _picker: &mut Option<Picker>,
     protocol: &mut Option<StatefulProtocol>,
+    locale: Locale,
 ) {
     let protocol = match protocol {
         Some(p) => p,
         None => {
-            render_cover_placeholder(f, area);
+            render_cover_placeholder(f, area, locale);
             return;
         }
     };
@@ -177,16 +192,16 @@ fn render_cover(
     f.render_stateful_widget(image, *area, protocol);
 }
 
-fn render_cover_placeholder(f: &mut Frame, area: &Rect) {
+fn render_cover_placeholder(f: &mut Frame, area: &Rect, locale: Locale) {
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Plain)
         .border_style(Style::default().fg(Color::DarkGray))
-        .title(" Постер ");
+        .title(i18n::t(locale, Message::DetailCoverPlaceholder));
     let inner = block.inner(*area);
     f.render_widget(block, *area);
     f.render_widget(
-        Paragraph::new("🖼\nПостер\nзагружен")
+        Paragraph::new(i18n::t(locale, Message::DetailCoverPlaceholderBody))
             .style(Style::default().fg(Color::Gray))
             .centered(),
         inner,

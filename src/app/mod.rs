@@ -1,6 +1,7 @@
 mod input_add;
 mod input_detail;
 mod input_library;
+mod input_settings;
 
 use crossterm::event::{self, Event, KeyCode, MouseButton, MouseEventKind};
 use ratatui::{
@@ -14,8 +15,9 @@ use std::io;
 use std::str::FromStr;
 use std::time::Duration;
 
+use crate::config::Config;
 use crate::db;
-use crate::tui::screens::{add_item, detail, help, library};
+use crate::tui::screens::{add_item, detail, help, library, settings};
 use crate::tui::state::{
     ActiveScreen, ClickTarget, DetailData, ITEM_TYPES, ListItem, Notification, NotificationLevel,
     STATUS_FILTERS, TAB_CD, UiState, latin_key,
@@ -65,19 +67,19 @@ pub struct AppState {
     pub cover_picker: Option<Picker>,
     pub cover_protocol: Option<StatefulProtocol>,
     pub notification: Option<Notification>,
+    pub config: Config,
     /// Dynamic visible row count computed from terminal height during render.
     visible_rows: usize,
 }
 
 impl AppState {
-    pub fn new(db: sqlx::SqlitePool, rt: tokio::runtime::Runtime, data_dir: String) -> Self {
-        let db_clone = db.clone();
-        let theme_name = rt
-            .block_on(async move { db::queries::get_setting(&db_clone, "theme").await })
-            .ok()
-            .flatten()
-            .and_then(|s| ThemeName::from_str(&s).ok())
-            .unwrap_or(ThemeName::TokyoNight);
+    pub fn new(
+        db: sqlx::SqlitePool,
+        rt: tokio::runtime::Runtime,
+        data_dir: String,
+        config: Config,
+    ) -> Self {
+        let theme_name = ThemeName::from_str(&config.theme).unwrap_or(ThemeName::TokyoNight);
         let theme = Theme::from_name(theme_name);
 
         Self {
@@ -85,7 +87,10 @@ impl AppState {
             db,
             rt,
             data_dir,
-            ui: UiState::default(),
+            ui: UiState {
+                locale: config.language,
+                ..UiState::default()
+            },
             items: Vec::new(),
             needs_load: true,
             theme,
@@ -94,6 +99,7 @@ impl AppState {
             cover_picker: None,
             cover_protocol: None,
             notification: None,
+            config,
             visible_rows: 20,
         }
     }
@@ -198,6 +204,9 @@ impl AppState {
                 );
             }
             ActiveScreen::Help => help::render(f, &mut self.ui, &self.theme, area),
+            ActiveScreen::Settings => {
+                settings::render(f, &mut self.ui, &self.theme, area, &self.config)
+            }
         }
 
         // Toast notification overlay
@@ -233,7 +242,8 @@ impl AppState {
         // Normalize Cyrillic to Latin for hotkeys only (not text input)
         let in_text = matches!(self.ui.screen, ActiveScreen::AddItem)
             || self.ui.search_active
-            || self.ui.detail_rating_input;
+            || self.ui.detail_rating_input
+            || self.ui.settings_editing_key;
         let code = match key.code {
             KeyCode::Char(c) => {
                 if in_text {
@@ -250,6 +260,7 @@ impl AppState {
             ActiveScreen::AddItem => self.input_add(code),
             ActiveScreen::Detail => self.input_detail(code),
             ActiveScreen::Help => self.input_help(code),
+            ActiveScreen::Settings => self.input_settings(code),
         }
     }
 
@@ -326,6 +337,7 @@ impl AppState {
             ActiveScreen::AddItem => self.input_add_mouse(target),
             ActiveScreen::Detail => self.input_detail_mouse(target),
             ActiveScreen::Help => self.input_help_mouse(target),
+            ActiveScreen::Settings => self.input_settings_mouse(target),
         }
     }
 

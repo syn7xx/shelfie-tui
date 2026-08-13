@@ -3,17 +3,17 @@ use crate::db::models::GameDetails;
 use crate::provider;
 use crate::tui::state::{AddResult, ItemType};
 
-use super::download_cover_and_save;
+use super::{SaveError, download_cover_and_save};
 
 /// Save a game from provider search result + platform.
-/// Returns `Ok(())` on success, `Err(dup_msg)` on duplicate.
+/// Returns `Ok(())` on success, `Err(SaveError::Duplicate)` on duplicate.
 pub fn save(
     db: &sqlx::SqlitePool,
     rt: &tokio::runtime::Runtime,
     data_dir: &str,
     result: &AddResult,
     platform: &str,
-) -> Result<(), String> {
+) -> Result<(), SaveError> {
     let data = rt.block_on(async { provider::wikipedia::get_game_details(&result.url).await });
 
     let (title, _year) = match &data {
@@ -23,7 +23,10 @@ pub fn save(
 
     let dup = rt.block_on(async { db::queries::find_duplicate_game(db, &title, platform).await });
     if let Ok(Some(_)) = dup {
-        return Err(format!("«{}» на {} уже есть в библиотеке", title, platform));
+        return Err(SaveError::Duplicate {
+            title,
+            platform: Some(platform.to_string()),
+        });
     }
 
     match data {

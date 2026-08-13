@@ -6,43 +6,63 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, Paragraph},
 };
 
+use crate::i18n::{self, Message};
 use crate::tui::state::{ClickRegion, ClickTarget};
 use crate::tui::theme::Theme;
 
 pub fn render(f: &mut Frame, state: &mut crate::tui::state::UiState, theme: &Theme, area: Rect) {
-    let content: Vec<(&str, &[(&str, &str)])> = vec![
+    let locale = state.locale;
+    let content: Vec<(String, Vec<(&'static str, String)>)> = vec![
         (
-            "Навигация",
-            &[
-                ("↓ / ↑", "вниз / вверх"),
-                ("PgUp / PgDn", "страницами"),
-                ("Home / End", "начало / конец"),
-                ("← / →", "вкладки: фильмы, книги, игры, музыка"),
+            i18n::t(locale, Message::HelpNavigation).to_string(),
+            vec![
+                ("↓ / ↑", i18n::t(locale, Message::HelpNavDownUp).to_string()),
+                (
+                    "PgUp / PgDn",
+                    i18n::t(locale, Message::HelpNavPages).to_string(),
+                ),
+                (
+                    "Home / End",
+                    i18n::t(locale, Message::HelpNavHomeEnd).to_string(),
+                ),
+                ("← / →", i18n::t(locale, Message::HelpNavTabs).to_string()),
             ],
         ),
         (
-            "Действия",
-            &[
-                ("a", "добавить"),
-                ("d", "удалить"),
-                ("s", "статус: план → в процессе → готово → брошено"),
-                ("r", "рейтинг 1–10"),
-                ("Enter", "детальный просмотр / подтвердить"),
+            i18n::t(locale, Message::HelpActions).to_string(),
+            vec![
+                ("a", i18n::t(locale, Message::HelpActAdd).to_string()),
+                ("d", i18n::t(locale, Message::HelpActDelete).to_string()),
+                ("s", i18n::t(locale, Message::HelpActStatus).to_string()),
+                ("r", i18n::t(locale, Message::HelpActRating).to_string()),
+                ("Enter", i18n::t(locale, Message::HelpActEnter).to_string()),
             ],
         ),
         (
-            "Поиск и фильтр",
-            &[
-                ("/", "поиск по названию"),
-                ("f", "фильтр по статусу"),
-                ("F", "сброс фильтров"),
+            i18n::t(locale, Message::HelpSearchFilter).to_string(),
+            vec![
+                ("/", i18n::t(locale, Message::HelpSearch).to_string()),
+                ("f", i18n::t(locale, Message::HelpFilter).to_string()),
+                ("F", i18n::t(locale, Message::HelpResetFilter).to_string()),
             ],
         ),
         (
-            "Система",
-            &[
-                ("t", "тема: Tokyo Night / Catppuccin / Dracula"),
-                ("q / Esc", "выход / назад"),
+            i18n::t(locale, Message::HelpSystem).to_string(),
+            vec![
+                ("t", i18n::t(locale, Message::HelpTheme).to_string()),
+                ("q / Esc", i18n::t(locale, Message::HelpQuit).to_string()),
+            ],
+        ),
+        (
+            i18n::t(locale, Message::HelpSettings).to_string(),
+            vec![
+                ("o", i18n::t(locale, Message::HelpOpenSettings).to_string()),
+                ("← / →", i18n::t(locale, Message::HelpSection).to_string()),
+                ("↑ / ↓", i18n::t(locale, Message::HelpOption).to_string()),
+                (
+                    "Enter / Space",
+                    i18n::t(locale, Message::HelpChange).to_string(),
+                ),
             ],
         ),
     ];
@@ -56,20 +76,20 @@ pub fn render(f: &mut Frame, state: &mut crate::tui::state::UiState, theme: &The
                 .fg(theme.fg)
                 .add_modifier(ratatui::style::Modifier::BOLD),
         )));
-        for (key, desc) in *keys {
+        for (key, desc) in keys {
             lines.push(Line::from(vec![
                 Span::styled(
                     format!("  {:<20}", key),
                     Style::default().fg(theme.accent_for_tab(0)),
                 ),
-                Span::styled(*desc, theme.muted_style()),
+                Span::styled(desc.clone(), theme.muted_style()),
             ]));
         }
         lines.push(Line::from(""));
     }
     // Footer
     lines.push(Line::from(Span::styled(
-        "  Esc — закрыть",
+        format!("  {}", i18n::t(locale, Message::HelpCloseHint)),
         theme.muted_style(),
     )));
 
@@ -84,7 +104,7 @@ pub fn render(f: &mut Frame, state: &mut crate::tui::state::UiState, theme: &The
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.border_style())
-        .title(" ? Справка ")
+        .title(format!(" ? {} ", i18n::t(locale, Message::HelpTitle)))
         .title_style(theme.header_style());
     f.render_widget(&block, modal_area);
     let inner = block.inner(modal_area);

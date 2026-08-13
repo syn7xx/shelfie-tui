@@ -11,10 +11,10 @@ use ratatui::{
     widgets::{Block, BorderType, Borders, Paragraph, Table},
 };
 
+use crate::i18n::{self, Message};
 use crate::tui::components;
 use crate::tui::state::{
-    ClickRegion, ClickTarget, ITEM_TYPES, ListItem, STATUS_FILTERS, TAB_CD, TAB_GAME, TAB_NAMES,
-    UiState, status_filter_labels,
+    ClickRegion, ClickTarget, ITEM_TYPES, ListItem, STATUS_FILTERS, TAB_CD, TAB_GAME, UiState,
 };
 use crate::tui::theme::Theme;
 
@@ -48,7 +48,11 @@ fn render_header(f: &mut Frame, state: &mut UiState, item_count: usize, theme: &
         .constraints([Constraint::Length(1), Constraint::Length(1)])
         .split(area);
 
-    let title = format!("shelfie  ·  {} записей", item_count);
+    let title = format!(
+        "shelfie  ·  {} {}",
+        item_count,
+        i18n::t(state.locale, Message::LibraryCount)
+    );
     f.render_widget(
         Paragraph::new(title).style(theme.header_style()),
         header_chunks[0],
@@ -61,7 +65,11 @@ fn render_header(f: &mut Frame, state: &mut UiState, item_count: usize, theme: &
     let mut cursor_x = tab_area.x;
 
     for i in 0..4 {
-        let label = format!("{} {}", TAB_EMOJI[i], TAB_NAMES[i]);
+        let label = format!(
+            "{} {}",
+            TAB_EMOJI[i],
+            i18n::item_label(state.locale, ITEM_TYPES[i])
+        );
         let label_width = display_width(&label);
 
         let style = if i == state.active_tab {
@@ -109,11 +117,15 @@ fn render_table(f: &mut Frame, state: &mut UiState, items: &[ListItem], theme: &
             .constraints([Constraint::Length(1), Constraint::Length(1)])
             .split(inner);
         f.render_widget(
-            Paragraph::new("📭  Нет записей").style(theme.muted_style()),
+            Paragraph::new(format!(
+                "📭  {}",
+                i18n::t(state.locale, Message::EmptyState)
+            ))
+            .style(theme.muted_style()),
             chunks[0],
         );
         f.render_widget(
-            Paragraph::new("Нажмите 'a' чтобы добавить").style(theme.muted_style()),
+            Paragraph::new(i18n::t(state.locale, Message::EmptyHint)).style(theme.muted_style()),
             chunks[1],
         );
         return;
@@ -136,10 +148,10 @@ fn render_table(f: &mut Frame, state: &mut UiState, items: &[ListItem], theme: &
 
     // Dispatch to type-specific table builder
     let (header, rows, widths) = match state.active_tab {
-        TAB_GAME => game::build_table(&visible, selected, theme),
-        TAB_CD => cd::build_table(&visible, selected, theme),
-        TAB_BOOK => book::build_table(&visible, selected, theme),
-        _ => movie::build_table(&visible, selected, theme),
+        TAB_GAME => game::build_table(&visible, selected, theme, state.locale),
+        TAB_CD => cd::build_table(&visible, selected, theme, state.locale),
+        TAB_BOOK => book::build_table(&visible, selected, theme, state.locale),
+        _ => movie::build_table(&visible, selected, theme, state.locale),
     };
 
     let header = header.style(theme.surface_style().add_modifier(Modifier::BOLD));
@@ -175,26 +187,17 @@ fn render_table(f: &mut Frame, state: &mut UiState, items: &[ListItem], theme: &
 
 fn render_status_bar(f: &mut Frame, state: &UiState, theme: &Theme, area: Rect) {
     let text = if state.search_active {
-        format!(
-            " поиск: {}  (Enter: применить  Esc: отмена)",
-            state.search_query
-        )
+        i18n::fmt(state.locale, Message::StatusBarSearch, &state.search_query)
+    } else if state.active_tab == TAB_CD {
+        i18n::t(state.locale, Message::StatusBarCd).to_string()
     } else {
         let filter_idx = STATUS_FILTERS
             .iter()
             .position(|&s| s == state.status_filter)
             .unwrap_or(0);
-        let filter_label = status_filter_labels(ITEM_TYPES[state.active_tab])[filter_idx];
-
-        if state.active_tab == TAB_CD {
-            " q:выход  /:поиск  a:добавить  ?:справка   ║   ←/→:вкладки  ↑↓:нав  Enter:детали"
-                .to_string()
-        } else {
-            format!(
-                " q:выход  f:фильтр({})  /:поиск  a:добавить  ?:справка   ║   ←/→:вкладки  ↑↓:нав  Enter:детали",
-                filter_label
-            )
-        }
+        let filter_label =
+            i18n::status_filter_labels(state.locale, ITEM_TYPES[state.active_tab])[filter_idx];
+        i18n::fmt(state.locale, Message::StatusBarFilter, filter_label)
     };
 
     f.render_widget(Paragraph::new(text).style(theme.muted_style()), area);

@@ -3,16 +3,16 @@ use crate::db::models::CdDetails;
 use crate::provider;
 use crate::tui::state::{AddResult, ItemType};
 
-use super::download_cover_and_save;
+use super::{SaveError, download_cover_and_save};
 
 /// Save a CD/album from provider search result.
-/// Returns `Ok(())` on success, `Err(dup_msg)` on duplicate.
+/// Returns `Ok(())` on success, `Err(SaveError::Duplicate)` on duplicate.
 pub fn save(
     db: &sqlx::SqlitePool,
     rt: &tokio::runtime::Runtime,
     data_dir: &str,
     result: &AddResult,
-) -> Result<(), String> {
+) -> Result<(), SaveError> {
     let id = result
         .url
         .rsplit('/')
@@ -28,7 +28,10 @@ pub fn save(
     let dup =
         rt.block_on(async { db::queries::find_duplicate_cd(db, &data.title, data.year).await });
     if let Ok(Some(_)) = dup {
-        return Err(format!("«{}» уже есть в библиотеке", data.title));
+        return Err(SaveError::Duplicate {
+            title: data.title.clone(),
+            platform: None,
+        });
     }
     let cover_url = data.cover_url.clone();
     let create_result = rt.block_on(async {

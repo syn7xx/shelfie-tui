@@ -19,6 +19,7 @@ fn test_help_shows_all_sections() {
     assert!(text.contains("Действия"), "actions section");
     assert!(text.contains("Поиск и фильтр"), "search section");
     assert!(text.contains("Система"), "system section");
+    assert!(text.contains("Настройки"), "settings section");
 }
 
 #[test]

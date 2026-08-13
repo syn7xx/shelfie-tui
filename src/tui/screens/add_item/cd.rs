@@ -1,3 +1,4 @@
+use crate::i18n::{self, Message};
 use crate::tui::components;
 use crate::tui::state::{ClickRegion, ClickTarget, UiState};
 use crate::tui::theme::Theme;
@@ -13,7 +14,7 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.border_style())
-        .title(" 💿 Добавление альбома (Esc: отмена) ")
+        .title(i18n::t(state.locale, Message::AddCdSearchTitle))
         .title_style(theme.header_style());
     let inner = block.inner(area);
     f.render_widget(block, area);
@@ -47,12 +48,12 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
     // Results / status
     if state.add_searching {
         f.render_widget(
-            Paragraph::new("  ⏳  Поиск...").style(theme.muted_style()),
+            Paragraph::new(i18n::t(state.locale, Message::AddSearching)).style(theme.muted_style()),
             chunks[1],
         );
     } else if state.add_searched && state.add_results.is_empty() {
         f.render_widget(
-            Paragraph::new("  ❌ Ничего не найдено").style(theme.muted_style()),
+            Paragraph::new(i18n::t(state.locale, Message::AddNotFound)).style(theme.muted_style()),
             chunks[1],
         );
     } else if !state.add_results.is_empty() {
@@ -63,9 +64,9 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
     let hint = if let Some(ref err) = state.add_error {
         format!("⚠ {}", err)
     } else if state.add_results.is_empty() {
-        "Enter: искать  Esc: отмена".to_string()
+        i18n::t(state.locale, Message::AddSearchHint).to_string()
     } else {
-        "Enter: выбрать  Esc: отмена  ↑↓: навигация".to_string()
+        i18n::t(state.locale, Message::AddSelectHint).to_string()
     };
     f.render_widget(
         Paragraph::new(hint).style(if state.add_error.is_some() {

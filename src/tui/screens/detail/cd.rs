@@ -4,6 +4,7 @@ use ratatui::{
     text::{Line, Span},
 };
 
+use crate::i18n::{self, Message};
 use crate::tui::state::{DetailData, UiState};
 use crate::tui::theme::Theme;
 
@@ -24,13 +25,13 @@ pub fn build_content(
         // Spacer
         helpers::spacer(),
         // -- Информация --
-        helpers::section_header("Информация", theme),
+        helpers::section_header(i18n::t(state.locale, Message::SectionInfo), theme),
     ];
     if let Some(ref label) = d.cd_label {
         lines.push((
             Constraint::Length(1),
             Line::from(Span::styled(
-                format!("Лейбл: {}", label),
+                i18n::fmt(state.locale, Message::DetailLabel, label),
                 theme.muted_style(),
             )),
         ));
@@ -39,7 +40,7 @@ pub fn build_content(
         lines.push((
             Constraint::Length(1),
             Line::from(Span::styled(
-                format!("Формат: {}", fmt),
+                i18n::fmt(state.locale, Message::DetailFormat, fmt),
                 theme.muted_style(),
             )),
         ));
@@ -48,7 +49,7 @@ pub fn build_content(
         lines.push((
             Constraint::Length(1),
             Line::from(Span::styled(
-                format!("Жанры: {}", r#gen),
+                i18n::fmt(state.locale, Message::DetailGenres, r#gen),
                 theme.muted_style(),
             )),
         ));
@@ -80,7 +81,7 @@ pub fn build_content(
     lines.push((
         Constraint::Length(1),
         Line::from(Span::styled(
-            "r:рейтинг  d:удалить  Esc:назад",
+            i18n::t(state.locale, Message::DetailFooterCd),
             theme.muted_style(),
         )),
     ));

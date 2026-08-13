@@ -2,6 +2,7 @@ mod book;
 mod cd;
 mod movie;
 
+use crate::i18n::{self, Message};
 use crate::tui::state::{TAB_CD, TAB_GAME, TAB_MOVIE, UiState};
 use crate::tui::theme::Theme;
 use ratatui::{Frame, layout::Rect};
@@ -17,7 +18,7 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
                 state,
                 theme,
                 area,
-                " 🎮 Платформа ",
+                i18n::t(state.locale, Message::AddPlatformTitle),
                 &crate::tui::state::PLATFORMS,
             );
         } else {
@@ -26,7 +27,7 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
                 state,
                 theme,
                 area,
-                " 💿 Тип издания ",
+                i18n::t(state.locale, Message::AddEditionTitle),
                 &crate::tui::state::EDITIONS,
             );
         }

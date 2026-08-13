@@ -3,6 +3,7 @@ use ratatui::{
     text::{Line, Span},
 };
 
+use crate::i18n::{self, Message};
 use crate::tui::state::{DetailData, UiState};
 use crate::tui::theme::Theme;
 
@@ -23,7 +24,7 @@ pub fn build_content(
         // Spacer
         helpers::spacer(),
         // -- Статус --
-        helpers::section_header("Статус", theme),
+        helpers::section_header(i18n::t(state.locale, Message::SectionStatus), theme),
         helpers::status_line(d, state, theme),
     ];
     if let Some(ref ed) = d.edition {
@@ -37,7 +38,10 @@ pub fn build_content(
     lines.push(helpers::spacer());
 
     // -- Информация --
-    lines.push(helpers::section_header("Информация", theme));
+    lines.push(helpers::section_header(
+        i18n::t(state.locale, Message::SectionInfo),
+        theme,
+    ));
     helpers::append_description(&mut lines, d, theme, inner_width);
 
     // Spacer
@@ -50,7 +54,9 @@ pub fn build_content(
             Span::styled(
                 format!(
                     "⏱ {}",
-                    d.runtime.map_or("-".into(), |r| format!("{} мин", r))
+                    d.runtime.map_or("-".into(), |r| {
+                        i18n::fmt(state.locale, Message::DetailRuntime, &r.to_string())
+                    })
                 ),
                 theme.muted_style(),
             ),
@@ -69,7 +75,7 @@ pub fn build_content(
     lines.push((
         Constraint::Length(1),
         Line::from(Span::styled(
-            "s:статус  r:рейтинг  d:удалить  Esc:назад",
+            i18n::t(state.locale, Message::DetailFooterStatus),
             theme.muted_style(),
         )),
     ));

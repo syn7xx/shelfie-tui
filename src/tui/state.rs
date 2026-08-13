@@ -3,6 +3,8 @@ use std::time::Instant;
 
 use ratatui::layout::Rect;
 
+use crate::i18n::Locale;
+
 /// Type-safe item category — replaces string literals "movie"/"cd"/"game"/"book".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemType {
@@ -83,6 +85,13 @@ pub struct UiState {
     pub click_regions: Vec<ClickRegion>,
     /// Which tab the mouse is currently hovering over (None = no tab).
     pub hovered_tab: Option<usize>,
+    /// Active interface language.
+    pub locale: Locale,
+    // Settings screen
+    pub settings_section: usize,
+    pub settings_cursor: usize,
+    pub settings_editing_key: bool,
+    pub settings_key_val: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +100,7 @@ pub enum ActiveScreen {
     AddItem,
     Detail,
     Help,
+    Settings,
 }
 
 #[derive(Debug, Clone)]
@@ -174,6 +184,11 @@ impl Default for UiState {
             detail_delete_confirm: false,
             click_regions: Vec::new(),
             hovered_tab: None,
+            locale: Locale::Ru,
+            settings_section: 0,
+            settings_cursor: 0,
+            settings_editing_key: false,
+            settings_key_val: String::new(),
         }
     }
 }
@@ -202,9 +217,12 @@ pub enum ClickTarget {
     ConfirmDelete,
     /// Cancel delete (n)
     CancelDelete,
+    /// Select settings category at index
+    SettingsSection(usize),
+    /// Select settings option at index
+    SettingsOption(usize),
 }
 
-pub const TAB_NAMES: [&str; 4] = ["Фильмы", "Книги", "Игры", "Музыка"];
 pub const ITEM_TYPES: [ItemType; 4] = [
     ItemType::Movie,
     ItemType::Book,
@@ -215,33 +233,6 @@ pub const TAB_MOVIE: usize = 0;
 pub const TAB_GAME: usize = 2;
 pub const TAB_CD: usize = 3;
 pub const STATUS_FILTERS: [&str; 5] = ["all", "planned", "in_progress", "done", "dropped"];
-
-/// Return localized status filter labels for the given item type.
-pub fn status_filter_labels(item_type: ItemType) -> [&'static str; 5] {
-    [
-        "все",
-        "план",
-        in_progress_label(item_type),
-        done_label(item_type),
-        "брошено",
-    ]
-}
-
-fn in_progress_label(item_type: ItemType) -> &'static str {
-    match item_type {
-        ItemType::Book => "читаю",
-        ItemType::Game => "играю",
-        _ => "смотрю",
-    }
-}
-
-fn done_label(item_type: ItemType) -> &'static str {
-    match item_type {
-        ItemType::Book => "прочитано",
-        ItemType::Game => "пройдено",
-        _ => "готово",
-    }
-}
 
 pub const EDITIONS: [&str; 3] = ["DVD", "Blu-ray", "4K UHD"];
 
@@ -256,16 +247,6 @@ pub const PLATFORMS: [&str; 9] = [
     "Nintendo Switch",
     "Nintendo 3DS",
 ];
-
-pub fn status_label(item_type: ItemType, status: &str) -> &str {
-    match status {
-        "planned" => "план",
-        "in_progress" => in_progress_label(item_type),
-        "done" => done_label(item_type),
-        "dropped" => "брошено",
-        _ => status,
-    }
-}
 
 /// Map Cyrillic key (ЙЦУКЕН) to Latin QWERTY. Returns None if no mapping needed.
 pub fn latin_key(c: char) -> Option<char> {

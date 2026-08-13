@@ -1,6 +1,9 @@
+use std::str::FromStr;
+
 use crossterm::event::KeyCode;
 
 use crate::tui::state::{ActiveScreen, ClickTarget};
+use crate::tui::theme::ThemeName;
 
 use super::AppState;
 
@@ -91,13 +94,17 @@ impl AppState {
                 self.needs_load = true;
             }
             KeyCode::Char('t') => {
-                self.theme_name = self.theme_name.next();
-                self.theme = crate::tui::theme::Theme::from_name(self.theme_name);
-                let name = self.theme_name.as_str().to_string();
-                let db = self.db.clone();
-                let _ = self.rt.block_on(async move {
-                    crate::db::queries::set_setting(&db, "theme", &name).await
-                });
+                let next = ThemeName::from_str(&self.config.theme)
+                    .unwrap_or(ThemeName::TokyoNight)
+                    .next();
+                self.config.theme = next.as_str().to_string();
+                self.apply_setting_change();
+            }
+            KeyCode::Char('o') => {
+                self.ui.settings_section = 0;
+                self.ui.settings_cursor = 0;
+                self.ui.settings_editing_key = false;
+                self.ui.screen = ActiveScreen::Settings;
             }
             KeyCode::Char('a') => {
                 self.ui.add_query.clear();

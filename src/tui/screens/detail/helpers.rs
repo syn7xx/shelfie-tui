@@ -4,7 +4,8 @@ use ratatui::{
     text::{Line, Span},
 };
 
-use crate::tui::state::{DetailData, UiState, status_label};
+use crate::i18n;
+use crate::tui::state::{DetailData, UiState};
 use crate::tui::theme::Theme;
 
 /// Simple word-wrap by width in chars.
@@ -90,7 +91,10 @@ pub fn status_line(d: &DetailData, state: &UiState, theme: &Theme) -> (Constrain
     let line = if state.detail_rating_input {
         Line::from(vec![
             Span::styled(
-                format!("● {}  ", status_label(d.item_type, &d.status)),
+                format!(
+                    "● {}  ",
+                    i18n::status_label(state.locale, d.item_type, &d.status)
+                ),
                 Style::default().fg(sc),
             ),
             Span::styled(
@@ -102,7 +106,7 @@ pub fn status_line(d: &DetailData, state: &UiState, theme: &Theme) -> (Constrain
         Line::from(vec![Span::styled(
             format!(
                 "● {}                    ★ {} / 10",
-                status_label(d.item_type, &d.status),
+                i18n::status_label(state.locale, d.item_type, &d.status),
                 d.rating.map_or("-".into(), |r| r.to_string())
             ),
             Style::default().fg(sc),

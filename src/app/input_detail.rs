@@ -4,6 +4,7 @@ use crossterm::event::KeyCode;
 use ratatui_image::picker::Picker;
 
 use crate::db;
+use crate::i18n::{self, Message};
 use crate::tui::state::{
     ActiveScreen, ClickTarget, DetailData, ItemType, NotificationLevel, TAB_CD,
 };
@@ -145,7 +146,10 @@ impl AppState {
         let _ = self
             .rt
             .block_on(async { db::queries::delete_item(&self.db, &id).await });
-        self.notify(format!("Удалено: {}", title), NotificationLevel::Warning);
+        self.notify(
+            i18n::fmt(self.config.language, Message::ToastDeleted, &title),
+            NotificationLevel::Warning,
+        );
         self.ui.screen = ActiveScreen::Library;
         self.needs_load = true;
     }

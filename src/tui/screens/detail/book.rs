@@ -3,6 +3,7 @@ use ratatui::{
     text::{Line, Span},
 };
 
+use crate::i18n::{self, Message};
 use crate::tui::state::{DetailData, UiState};
 use crate::tui::theme::Theme;
 
@@ -23,7 +24,7 @@ pub fn build_content(
         // Spacer
         helpers::spacer(),
         // -- Статус --
-        helpers::section_header("Статус", theme),
+        helpers::section_header(i18n::t(state.locale, Message::SectionStatus), theme),
         helpers::status_line(d, state, theme),
     ];
 
@@ -31,13 +32,16 @@ pub fn build_content(
     lines.push(helpers::spacer());
 
     // -- Информация --
-    lines.push(helpers::section_header("Информация", theme));
+    lines.push(helpers::section_header(
+        i18n::t(state.locale, Message::SectionInfo),
+        theme,
+    ));
 
     if let Some(ref publisher) = d.book_publisher {
         lines.push((
             Constraint::Length(1),
             Line::from(Span::styled(
-                format!("Издательство: {}", publisher),
+                i18n::fmt(state.locale, Message::DetailPublisher, publisher),
                 theme.muted_style(),
             )),
         ));
@@ -45,14 +49,17 @@ pub fn build_content(
     if let Some(ref isbn) = d.book_isbn {
         lines.push((
             Constraint::Length(1),
-            Line::from(Span::styled(format!("ISBN: {}", isbn), theme.muted_style())),
+            Line::from(Span::styled(
+                i18n::fmt(state.locale, Message::DetailIsbn, isbn),
+                theme.muted_style(),
+            )),
         ));
     }
     if let Some(pages) = d.book_pages {
         lines.push((
             Constraint::Length(1),
             Line::from(Span::styled(
-                format!("Страниц: {}", pages),
+                i18n::fmt(state.locale, Message::DetailPages, &pages.to_string()),
                 theme.muted_style(),
             )),
         ));
@@ -61,7 +68,7 @@ pub fn build_content(
         lines.push((
             Constraint::Length(1),
             Line::from(Span::styled(
-                format!("Жанры: {}", genres),
+                i18n::fmt(state.locale, Message::DetailGenres, genres),
                 theme.muted_style(),
             )),
         ));
@@ -76,7 +83,7 @@ pub fn build_content(
     lines.push((
         Constraint::Length(1),
         Line::from(Span::styled(
-            "s:статус  r:рейтинг  d:удалить  Esc:назад",
+            i18n::t(state.locale, Message::DetailFooterStatus),
             theme.muted_style(),
         )),
     ));

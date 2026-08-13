@@ -7,6 +7,17 @@ use crate::error::AppError;
 use crate::provider;
 use crate::tui::state::{AddResult, EDITIONS, ItemType, PLATFORMS};
 
+/// Error produced while saving a provider search result.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SaveError {
+    /// The item already exists in the library.
+    Duplicate {
+        title: String,
+        /// Platform the duplicate was detected on (games only).
+        platform: Option<String>,
+    },
+}
+
 /// Download cover image and save to disk, then update DB cover_path.
 pub fn download_cover_and_save(
     data_dir: &str,
@@ -71,7 +82,7 @@ pub fn download_cover_and_save(
 }
 
 /// Dispatch to entity-specific save function.
-/// Returns `Ok(())` on success, `Err(dup_msg)` on duplicate.
+/// Returns `Ok(())` on success, `Err(SaveError::Duplicate)` on duplicate.
 pub fn save_from_provider(
     db: &sqlx::SqlitePool,
     rt: &tokio::runtime::Runtime,
@@ -79,7 +90,7 @@ pub fn save_from_provider(
     item_type: ItemType,
     result: &AddResult,
     selection: usize,
-) -> Result<(), String> {
+) -> Result<(), SaveError> {
     match item_type {
         ItemType::Movie => movies::save(db, rt, data_dir, result, EDITIONS[selection]),
         ItemType::Cd => cds::save(db, rt, data_dir, result),

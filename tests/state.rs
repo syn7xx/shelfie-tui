@@ -2,6 +2,7 @@ mod common;
 
 use std::str::FromStr;
 
+use shelfie_tui::i18n::{self, Locale};
 use shelfie_tui::tui::{
     state::{self, ActiveScreen, ItemType, UiState},
     theme::ThemeName,
@@ -62,20 +63,73 @@ fn test_latin_key_non_cyrillic() {
 #[test]
 fn test_status_label() {
     // Movie
-    assert_eq!(state::status_label(ItemType::Movie, "planned"), "план");
     assert_eq!(
-        state::status_label(ItemType::Movie, "in_progress"),
+        i18n::status_label(Locale::Ru, ItemType::Movie, "planned"),
+        "план"
+    );
+    assert_eq!(
+        i18n::status_label(Locale::Ru, ItemType::Movie, "in_progress"),
         "смотрю"
     );
-    assert_eq!(state::status_label(ItemType::Movie, "done"), "готово");
-    assert_eq!(state::status_label(ItemType::Movie, "dropped"), "брошено");
-    assert_eq!(state::status_label(ItemType::Movie, "unknown"), "unknown");
+    assert_eq!(
+        i18n::status_label(Locale::Ru, ItemType::Movie, "done"),
+        "готово"
+    );
+    assert_eq!(
+        i18n::status_label(Locale::Ru, ItemType::Movie, "dropped"),
+        "брошено"
+    );
+    assert_eq!(
+        i18n::status_label(Locale::Ru, ItemType::Movie, "unknown"),
+        "unknown"
+    );
     // Book
-    assert_eq!(state::status_label(ItemType::Book, "in_progress"), "читаю");
-    assert_eq!(state::status_label(ItemType::Book, "done"), "прочитано");
+    assert_eq!(
+        i18n::status_label(Locale::Ru, ItemType::Book, "in_progress"),
+        "читаю"
+    );
+    assert_eq!(
+        i18n::status_label(Locale::Ru, ItemType::Book, "done"),
+        "прочитано"
+    );
     // Game
-    assert_eq!(state::status_label(ItemType::Game, "in_progress"), "играю");
-    assert_eq!(state::status_label(ItemType::Game, "done"), "пройдено");
+    assert_eq!(
+        i18n::status_label(Locale::Ru, ItemType::Game, "in_progress"),
+        "играю"
+    );
+    assert_eq!(
+        i18n::status_label(Locale::Ru, ItemType::Game, "done"),
+        "пройдено"
+    );
+    // English
+    assert_eq!(
+        i18n::status_label(Locale::En, ItemType::Game, "done"),
+        "completed"
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// Locale & translation table
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_locale_roundtrip() {
+    assert_eq!(Locale::from_str("en").unwrap(), Locale::En);
+    assert_eq!(Locale::from_str("ru").unwrap(), Locale::Ru);
+    assert!(Locale::from_str("de").is_err());
+    assert_eq!(Locale::Ru.next(), Locale::En);
+    assert_eq!(Locale::En.next(), Locale::Ru);
+}
+
+#[test]
+fn test_translation_table() {
+    assert_eq!(i18n::t(Locale::Ru, i18n::Message::SectionGeneral), "Общие");
+    assert_eq!(
+        i18n::t(Locale::En, i18n::Message::SectionGeneral),
+        "General"
+    );
+    assert_eq!(i18n::t(Locale::Ru, i18n::Message::OptionTheme), "Тема");
+    assert_eq!(i18n::t(Locale::En, i18n::Message::OptionTheme), "Theme");
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -107,10 +161,13 @@ fn test_theme_from_str() {
 
 #[test]
 fn test_tab_names() {
-    assert_eq!(state::TAB_NAMES[0], "Фильмы");
-    assert_eq!(state::TAB_NAMES[1], "Книги");
-    assert_eq!(state::TAB_NAMES[2], "Игры");
-    assert_eq!(state::TAB_NAMES[3], "Музыка");
+    assert_eq!(i18n::item_label(Locale::Ru, ItemType::Movie), "Фильмы");
+    assert_eq!(i18n::item_label(Locale::Ru, ItemType::Book), "Книги");
+    assert_eq!(i18n::item_label(Locale::Ru, ItemType::Game), "Игры");
+    assert_eq!(i18n::item_label(Locale::Ru, ItemType::Cd), "Музыка");
+    // English labels
+    assert_eq!(i18n::item_label(Locale::En, ItemType::Movie), "Movies");
+    assert_eq!(i18n::item_label(Locale::En, ItemType::Cd), "Music");
 }
 
 #[test]
@@ -133,17 +190,17 @@ fn test_status_filters_and_labels() {
     );
     // Movie
     assert_eq!(
-        state::status_filter_labels(ItemType::Movie),
+        i18n::status_filter_labels(Locale::Ru, ItemType::Movie),
         ["все", "план", "смотрю", "готово", "брошено"]
     );
     // Book
     assert_eq!(
-        state::status_filter_labels(ItemType::Book),
+        i18n::status_filter_labels(Locale::Ru, ItemType::Book),
         ["все", "план", "читаю", "прочитано", "брошено"]
     );
     // Game
     assert_eq!(
-        state::status_filter_labels(ItemType::Game),
+        i18n::status_filter_labels(Locale::Ru, ItemType::Game),
         ["все", "план", "играю", "пройдено", "брошено"]
     );
 }

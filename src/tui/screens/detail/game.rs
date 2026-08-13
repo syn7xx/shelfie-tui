@@ -3,6 +3,7 @@ use ratatui::{
     text::{Line, Span},
 };
 
+use crate::i18n::{self, Message};
 use crate::tui::state::{DetailData, UiState};
 use crate::tui::theme::Theme;
 
@@ -49,7 +50,10 @@ pub fn build_content(
     lines.push(helpers::spacer());
 
     // -- Статус --
-    lines.push(helpers::section_header("Статус", theme));
+    lines.push(helpers::section_header(
+        i18n::t(state.locale, Message::SectionStatus),
+        theme,
+    ));
     lines.push(helpers::status_line(d, state, theme));
 
     // Spacer
@@ -64,7 +68,7 @@ pub fn build_content(
     lines.push((
         Constraint::Length(1),
         Line::from(Span::styled(
-            "s:статус  r:рейтинг  d:удалить  Esc:назад",
+            i18n::t(state.locale, Message::DetailFooterStatus),
             theme.muted_style(),
         )),
     ));

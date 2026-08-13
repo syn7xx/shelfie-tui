@@ -68,7 +68,6 @@ pub struct GameDetails {
 }
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
-#[allow(dead_code)]
 pub struct BookDetails {
     pub item_id: String,
     pub author: Option<String>,

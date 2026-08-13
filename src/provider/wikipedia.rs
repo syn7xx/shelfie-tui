@@ -20,8 +20,6 @@ struct WikiQuery {
 #[derive(Debug, serde::Deserialize)]
 struct WikiSearchItem {
     title: String,
-    #[allow(dead_code)]
-    pageid: u64,
     snippet: Option<String>,
 }
 

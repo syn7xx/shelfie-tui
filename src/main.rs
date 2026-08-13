@@ -2,6 +2,7 @@ mod app;
 mod config;
 mod db;
 mod error;
+mod i18n;
 mod items;
 mod provider;
 mod tui;
@@ -45,9 +46,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::fs::create_dir_all(parent.join("covers/book"))?;
     }
 
+    let data_dir = std::path::Path::new(&db_path)
+        .parent()
+        .map(|p| p.to_string_lossy().to_string())
+        .unwrap_or_else(|| ".".to_string());
+
+    // Load config (create with defaults on first run)
+    let (mut config, created) = config::Config::load(&data_dir)?;
+
     // Tokio runtime for async DB operations (runs on its own thread pool)
     let rt = tokio::runtime::Runtime::new()?;
     let db = rt.block_on(db::init(&db_path))?;
+
+    // One-time theme migration from DB app_settings to config.toml
+    if created {
+        if let Ok(Some(theme)) = rt.block_on(async { db::queries::get_setting(&db, "theme").await })
+        {
+            config.theme = theme;
+            let _ = config.save(&data_dir);
+        }
+    }
 
     // Terminal setup
     enable_raw_mode()?;
@@ -55,12 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     stdout().execute(EnableMouseCapture)?;
     let mut terminal = ratatui::Terminal::new(CrosstermBackend::new(stdout()))?;
 
-    let data_dir = std::path::Path::new(&db_path)
-        .parent()
-        .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|| ".".to_string());
-
-    let result = app::AppState::new(db, rt, data_dir).run(&mut terminal);
+    let result = app::AppState::new(db, rt, data_dir, config).run(&mut terminal);
 
     // Terminal cleanup
     disable_raw_mode()?;
