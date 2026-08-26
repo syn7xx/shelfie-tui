@@ -187,3 +187,166 @@ fn atomic_write(path: &str, contents: &str) -> Result<(), AppError> {
     std::fs::rename(&tmp, path).map_err(AppError::Io)?;
     Ok(())
 }
+
+/// Import a JSON backup. `mode` selects full restore (`Replace`) or safe union (`Merge`).
+pub async fn import_json(
+    pool: &SqlitePool,
+    path: &str,
+    mode: ImportMode,
+) -> Result<ImportSummary, AppError> {
+    let raw = std::fs::read_to_string(path).map_err(AppError::Io)?;
+    let backup: Backup = serde_json::from_str(&raw).map_err(|e| AppError::Parse(e.to_string()))?;
+    if backup.version != BACKUP_VERSION {
+        return Err(AppError::Other(format!(
+            "unsupported backup version {} (expected {})",
+            backup.version, BACKUP_VERSION
+        )));
+    }
+
+    let mut tx = pool.begin().await?;
+    if mode == ImportMode::Replace {
+        sqlx::query("DELETE FROM library_items")
+            .execute(&mut *tx)
+            .await?;
+    }
+
+    let mut imported = 0;
+    let mut skipped = 0;
+    for item in &backup.items {
+        let existing: Option<String> =
+            sqlx::query_scalar("SELECT id FROM library_items WHERE id = ?1")
+                .bind(&item.id)
+                .fetch_optional(&mut *tx)
+                .await?;
+        if existing.is_some() {
+            skipped += 1;
+            continue;
+        }
+        insert_item(&mut tx, item).await?;
+        imported += 1;
+    }
+    tx.commit().await?;
+
+    Ok(ImportSummary { imported, skipped })
+}
+
+async fn insert_item(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    item: &BackupItem,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "INSERT INTO library_items \
+         (id, item_type, title, original_title, year, description, created_at, updated_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+    )
+    .bind(&item.id)
+    .bind(&item.item_type)
+    .bind(&item.title)
+    .bind(&item.original_title)
+    .bind(item.year)
+    .bind(&item.description)
+    .bind(&item.created_at)
+    .bind(&item.updated_at)
+    .execute(&mut **tx)
+    .await?;
+
+    if let Some(user) = &item.user {
+        sqlx::query(
+            "INSERT INTO user_item \
+             (item_id, status, rating, comment, started_at, finished_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )
+        .bind(&item.id)
+        .bind(&user.status)
+        .bind(user.rating)
+        .bind(&user.comment)
+        .bind(&user.started_at)
+        .bind(&user.finished_at)
+        .execute(&mut **tx)
+        .await?;
+    }
+
+    match &item.details {
+        Details::Movie(d) => {
+            sqlx::query(
+                "INSERT INTO movie_details \
+                 (item_id, runtime_min, countries, genres, edition_type, director) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )
+            .bind(&item.id)
+            .bind(d.runtime_min)
+            .bind(&d.countries)
+            .bind(&d.genres)
+            .bind(&d.edition_type)
+            .bind(&d.director)
+            .execute(&mut **tx)
+            .await?;
+        }
+        Details::Cd(d) => {
+            sqlx::query(
+                "INSERT INTO cd_details \
+                 (item_id, artist, album_type, label, catalog_number, cd_format, \
+                  disc_count, genres, countries, deezer_id, rating, comment) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            )
+            .bind(&item.id)
+            .bind(&d.artist)
+            .bind(&d.album_type)
+            .bind(&d.label)
+            .bind(&d.catalog_number)
+            .bind(&d.cd_format)
+            .bind(d.disc_count)
+            .bind(&d.genres)
+            .bind(&d.countries)
+            .bind(d.deezer_id)
+            .bind(d.rating)
+            .bind(&d.comment)
+            .execute(&mut **tx)
+            .await?;
+        }
+        Details::Game(d) => {
+            sqlx::query(
+                "INSERT INTO game_details \
+                 (item_id, platform, developer, publisher, genres, modes, cover_url) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            )
+            .bind(&item.id)
+            .bind(&d.platform)
+            .bind(&d.developer)
+            .bind(&d.publisher)
+            .bind(&d.genres)
+            .bind(&d.modes)
+            .bind(&d.cover_url)
+            .execute(&mut **tx)
+            .await?;
+        }
+        Details::Book(d) => {
+            sqlx::query(
+                "INSERT INTO book_details \
+                 (item_id, author, pages, publisher, isbn, genres) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            )
+            .bind(&item.id)
+            .bind(&d.author)
+            .bind(d.pages)
+            .bind(&d.publisher)
+            .bind(&d.isbn)
+            .bind(&d.genres)
+            .execute(&mut **tx)
+            .await?;
+        }
+    }
+
+    if let Some(b64) = &item.cover_base64 {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(b64)
+            .map_err(|e| AppError::Parse(format!("invalid cover base64: {e}")))?;
+        sqlx::query("INSERT INTO covers (item_id, data) VALUES (?1, ?2)")
+            .bind(&item.id)
+            .bind(&bytes)
+            .execute(&mut **tx)
+            .await?;
+    }
+
+    Ok(())
+}
