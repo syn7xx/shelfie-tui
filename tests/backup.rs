@@ -39,3 +39,51 @@ fn backup_serde_roundtrip() {
         _ => panic!("expected movie details"),
     }
 }
+
+use shelfie_tui::backup::export_json;
+use shelfie_tui::db;
+
+#[tokio::test]
+async fn export_writes_valid_json_with_cover() {
+    let dir = tempfile::tempdir().unwrap();
+    let db_path = dir.path().join("test.db");
+    let db_path_str = db_path.to_string_lossy().to_string();
+    let pool = db::init(&db_path_str).await.unwrap();
+
+    let item = db::queries::create_movie(
+        &pool,
+        "Fight Club",
+        None,
+        Some(1999),
+        Some("desc"),
+        &shelfie_tui::db::models::MovieDetails {
+            item_id: String::new(),
+            runtime_min: Some(139),
+            countries: Some("US".into()),
+            genres: Some("Drama".into()),
+            edition_type: Some("Blu-ray".into()),
+            director: Some("Fincher".into()),
+        },
+    )
+    .await
+    .unwrap();
+    db::queries::save_cover(&pool, &item.id, b"fakeimagebytes")
+        .await
+        .unwrap();
+
+    let out = dir.path().join("backup.json");
+    let out_str = out.to_string_lossy().to_string();
+
+    let count = export_json(&pool, &out_str).await.unwrap();
+    assert_eq!(count, 1);
+
+    let raw = std::fs::read_to_string(&out_str).unwrap();
+    let parsed: shelfie_tui::backup::Backup = serde_json::from_str(&raw).unwrap();
+    assert_eq!(parsed.version, 1);
+    assert_eq!(parsed.items.len(), 1);
+    assert_eq!(parsed.items[0].title, "Fight Club");
+    assert_eq!(
+        parsed.items[0].cover_base64.as_deref(),
+        Some("ZmFrZWltYWdlYnl0ZXM=")
+    );
+}
