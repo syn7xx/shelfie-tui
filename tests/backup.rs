@@ -1,5 +1,6 @@
-use shelfie_tui::backup::{Backup, BackupItem, Details};
-use shelfie_tui::db::models::MovieDetails;
+use shelfie_tui::backup::{Backup, BackupItem, Details, ImportMode, export_json, import_json};
+use shelfie_tui::db;
+use shelfie_tui::db::models::{BookDetails, CdDetails, GameDetails, MovieDetails};
 
 #[test]
 fn backup_serde_roundtrip() {
@@ -39,9 +40,6 @@ fn backup_serde_roundtrip() {
         _ => panic!("expected movie details"),
     }
 }
-
-use shelfie_tui::backup::export_json;
-use shelfie_tui::db;
 
 #[tokio::test]
 async fn export_writes_valid_json_with_cover() {
@@ -87,8 +85,6 @@ async fn export_writes_valid_json_with_cover() {
         Some("ZmFrZWltYWdlYnl0ZXM=")
     );
 }
-
-use shelfie_tui::backup::{ImportMode, import_json};
 
 #[tokio::test]
 async fn import_merge_skips_existing_ids() {
@@ -219,8 +215,6 @@ async fn import_replace_clears_existing() {
     assert_eq!(movies[0].item.title, "New Movie");
     assert_eq!(cds.len(), 0);
 }
-
-use shelfie_tui::db::models::{BookDetails, CdDetails, GameDetails};
 
 #[tokio::test]
 async fn import_invalid_json_errors_and_leaves_db_unchanged() {
@@ -529,4 +523,55 @@ async fn import_export_roundtrip_preserves_all_fields() {
     assert_eq!(bd.pages, Some(476));
     let cover = db::queries::get_cover(&dst, &book.id).await.unwrap();
     assert_eq!(cover.as_deref(), Some(&b"roundtrip-cover-bytes"[..]));
+}
+
+#[tokio::test]
+async fn import_rejects_unsupported_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let src_path = dir.path().join("src.db");
+    let src_path_str = src_path.to_string_lossy().to_string();
+    let src = db::init(&src_path_str).await.unwrap();
+    let item = db::queries::create_movie(
+        &src,
+        "Versioned",
+        None,
+        Some(2020),
+        None,
+        &shelfie_tui::db::models::MovieDetails {
+            item_id: String::new(),
+            runtime_min: None,
+            countries: None,
+            genres: None,
+            edition_type: None,
+            director: None,
+        },
+    )
+    .await
+    .unwrap();
+    db::queries::save_cover(&src, &item.id, b"bytes")
+        .await
+        .unwrap();
+
+    let file = dir.path().join("backup.json");
+    let file_str = file.to_string_lossy().to_string();
+    export_json(&src, &file_str).await.unwrap();
+
+    // Bump the version field to an unsupported value.
+    let mut value: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&file_str).unwrap()).unwrap();
+    value["version"] = serde_json::Value::from(999);
+    let bad = dir.path().join("bad-version.json");
+    let bad_str = bad.to_string_lossy().to_string();
+    std::fs::write(&bad_str, serde_json::to_string_pretty(&value).unwrap()).unwrap();
+
+    let dst_path = dir.path().join("dst.db");
+    let dst_path_str = dst_path.to_string_lossy().to_string();
+    let dst = db::init(&dst_path_str).await.unwrap();
+
+    let res = import_json(&dst, &bad_str, ImportMode::Merge).await;
+    assert!(res.is_err(), "unsupported version must fail the import");
+    let items = db::queries::list_items(&dst, None, None, None)
+        .await
+        .unwrap();
+    assert!(items.is_empty(), "failed import must not touch the DB");
 }

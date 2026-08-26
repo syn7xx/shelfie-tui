@@ -72,10 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("Exported {n} items to {p}");
                 return Ok(());
             }
-            Err(e) => {
-                eprintln!("Export failed: {e}");
-                std::process::exit(1);
-            }
+            Err(e) => return Err(format!("Export failed: {e}").into()),
         }
     }
 
@@ -91,10 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("Imported {} items, skipped {}", s.imported, s.skipped);
                 return Ok(());
             }
-            Err(e) => {
-                eprintln!("Import failed: {e}");
-                std::process::exit(1);
-            }
+            Err(e) => return Err(format!("Import failed: {e}").into()),
         }
     }
 
