@@ -39,7 +39,7 @@ shelfie-tui/
 ├── package.json              # lefthook как dev-зависимость
 ├── migrations/               # миграция 0001_init.sql (единая)
 ├── src/
-│   ├── main.rs               # точка входа + CLI
+│   ├── main.rs               # точка входа + CLI (--db, --export, --import, --replace)
 │   ├── lib.rs
 │   ├── app/                  # AppState + event-loop + ввод
 │   │   ├── mod.rs
@@ -49,6 +49,7 @@ shelfie-tui/
 │   │   └── input_settings.rs
 │   ├── error.rs
 │   ├── config.rs             # config.toml: тема, язык, вкладки, провайдеры
+│   ├── backup.rs             # JSON-экспорт/импорт: export_json, import_json, ImportMode
 │   ├── i18n/                 # Message-ключи + ru/en переводы
 │   │   ├── mod.rs
 │   │   ├── ru.rs
@@ -84,11 +85,12 @@ shelfie-tui/
 │           ├── library/      # mod.rs, movie.rs, book.rs, game.rs, cd.rs
 │           ├── detail/       # mod.rs, movie.rs, book.rs, game.rs, cd.rs, helpers.rs
 │           ├── add_item/     # mod.rs, movie.rs, book.rs, cd.rs
-│           ├── settings/     # mod.rs, general.rs, tabs.rs, providers.rs
+│           ├── settings/     # mod.rs, general.rs, tabs.rs, providers.rs, data.rs
 │           └── help.rs
 ├── tests/                    # Интеграционные тесты
 │   ├── common/
 │   ├── add_item.rs
+│   ├── backup.rs
 │   ├── config.rs
 │   ├── cover_test.rs
 │   ├── detail.rs
@@ -165,7 +167,7 @@ shelfie-tui/
 - [x] `config.toml` (тема, язык, вкладки, провайдеры, TMDB API-ключ)
 - [x] Окно настроек (`o`): тема, язык, видимые вкладки, выбор провайдера
 - [x] i18n (ru/en) — все строки интерфейса через `i18n::Message`
-- [ ] Импорт/экспорт JSON
+- [x] Импорт/экспорт JSON
 - [x] tracing в файл (log + flexi_logger, ротация daily/по размеру, RUST_LOG)
 - [x] Карусельная навигация (зацикливание ↑/↓ в списках)
 - [x] Интеграционные тесты (81 тест)
@@ -255,5 +257,5 @@ pub const PLATFORMS: [&str; 9] = [
 - [x] Фаза 0: Scaffold
 - [x] Фаза 1: MVP (фильмы + музыка, темы, декомпозиция)
 - [x] Фаза 2: Alpha (игры ✅, книги ✅)
-- [ ] Фаза 3: Beta (осталось: оффлайн-режим, импорт/экспорт)
+- [ ] Фаза 3: Beta (осталось: оффлайн-режим)
 - [ ] Фаза 4: Release

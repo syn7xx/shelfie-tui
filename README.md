@@ -28,6 +28,31 @@ cargo run -- --db my_library.db
 cargo run
 ```
 
+### Резервное копирование
+
+Библиотеку можно экспортировать в JSON-файл и восстановить из него — через CLI или из настроек (TUI).
+
+**CLI** (операция выполняется, и программа завершается):
+
+```bash
+# полный экспорт всей библиотеки в JSON
+cargo run -- --export backup.json
+
+# импорт с объединением (по умолчанию): существующие записи не изменяются, новые добавляются
+cargo run -- --import backup.json
+
+# полное восстановление: текущая библиотека заменяется содержимым файла
+cargo run -- --import backup.json --replace
+```
+
+`--export` и `--import` взаимоисключающие; `--replace` работает только вместе с `--import`. Операции применяются к текущей БД (см. флаг `--db`). В файл попадают все записи с деталями, статусами, рейтингами и обложками (Base64).
+
+**TUI**: Настройки (`o`) → раздел **Данные**:
+
+- **Путь к файлу** — путь к JSON-файлу (по умолчанию `~/.shelfie-tui/backup.json`, редактируется);
+- **Экспорт в JSON** — полный экспорт библиотеки;
+- **Импорт из JSON** — диалог с выбором режима: **Заменить** (полное восстановление), **Слить** (объединение) или **Отмена**.
+
 ### Настройки
 
 Конфигурация хранится в `~/.shelfie-tui/config.toml` (создаётся при первом запуске). Окно настроек (`o`) позволяет менять: тему, язык (ru/en), видимые вкладки, провайдер метаданных для каждого типа, API-ключ TMDB.
@@ -114,7 +139,7 @@ LEFTHOOK=0 git commit -m "wip"
 
 ```
 src/
-├── main.rs              # точка входа, CLI (clap: --db)
+├── main.rs              # точка входа, CLI (clap: --db, --export, --import, --replace)
 ├── lib.rs
 ├── app/                 # AppState + event-loop + обработка ввода
 │   ├── mod.rs
@@ -124,6 +149,7 @@ src/
 │   └── input_settings.rs
 ├── config.rs            # config.toml: тема, язык, вкладки, провайдеры, TMDB-ключ
 ├── error.rs             # типы ошибок
+├── backup.rs            # JSON-бэкап: export_json, import_json (схема, ~, атомарная запись)
 ├── i18n/                # Message-ключи + переводы ru/en
 │   ├── mod.rs
 │   ├── ru.rs
@@ -159,7 +185,7 @@ src/
         ├── library/     # mod.rs, movie.rs, book.rs, game.rs, cd.rs
         ├── detail/      # mod.rs, movie.rs, book.rs, game.rs, cd.rs, helpers.rs
         ├── add_item/    # mod.rs, movie.rs, cd.rs, book.rs
-        ├── settings/    # mod.rs, general.rs, tabs.rs, providers.rs
+        ├── settings/    # mod.rs, general.rs, tabs.rs, providers.rs, data.rs
         └── help.rs
 ```
 
