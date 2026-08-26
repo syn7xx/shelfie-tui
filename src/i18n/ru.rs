@@ -88,6 +88,7 @@ pub(super) fn ru(key: Message) -> &'static str {
         Message::ToastExportFailed => "Ошибка экспорта: {}",
         Message::ToastImported => "Импортировано {}, пропущено {}",
         Message::ToastImportFailed => "Ошибка импорта: {}",
+        Message::ToastPathEmpty => "Путь не может быть пустым",
         Message::DetailTitle => " {} Детали ",
         Message::DetailDeleteTitle => " ⚠ Удаление ",
         Message::DetailDeleteConfirm => "Удалить \"{}\"?",

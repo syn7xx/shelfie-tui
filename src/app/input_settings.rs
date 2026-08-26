@@ -93,9 +93,16 @@ impl AppState {
                     self.ui.backup_edit_val.clear();
                 }
                 KeyCode::Enter => {
-                    self.ui.backup_path = self.ui.backup_edit_val.clone();
-                    self.ui.backup_editing = false;
-                    self.ui.backup_edit_val.clear();
+                    if self.ui.backup_edit_val.trim().is_empty() {
+                        self.notify(
+                            i18n::t(self.config.language, Message::ToastPathEmpty),
+                            NotificationLevel::Warning,
+                        );
+                    } else {
+                        self.ui.backup_path = self.ui.backup_edit_val.clone();
+                        self.ui.backup_editing = false;
+                        self.ui.backup_edit_val.clear();
+                    }
                 }
                 KeyCode::Backspace => {
                     self.ui.backup_edit_val.pop();
@@ -199,7 +206,7 @@ impl AppState {
             1 => self.run_export(),
             2 => {
                 self.ui.backup_dialog_open = true;
-                self.ui.backup_dialog_selected = 0;
+                self.ui.backup_dialog_selected = 1;
             }
             _ => {}
         }
@@ -240,15 +247,18 @@ impl AppState {
             .rt
             .block_on(async move { backup::import_json(&db, &path, mode).await });
         match result {
-            Ok(s) => self.notify(
-                i18n::fmt2(
-                    self.config.language,
-                    Message::ToastImported,
-                    &s.imported.to_string(),
-                    &s.skipped.to_string(),
-                ),
-                NotificationLevel::Success,
-            ),
+            Ok(s) => {
+                self.notify(
+                    i18n::fmt2(
+                        self.config.language,
+                        Message::ToastImported,
+                        &s.imported.to_string(),
+                        &s.skipped.to_string(),
+                    ),
+                    NotificationLevel::Success,
+                );
+                self.needs_load = true;
+            }
             Err(e) => self.notify(
                 i18n::fmt(
                     self.config.language,
@@ -258,7 +268,6 @@ impl AppState {
                 NotificationLevel::Error,
             ),
         }
-        self.needs_load = true;
     }
 
     pub(super) fn apply_setting_change(&mut self) {

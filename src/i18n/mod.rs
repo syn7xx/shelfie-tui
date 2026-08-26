@@ -140,6 +140,7 @@ pub enum Message {
     ToastExportFailed,
     ToastImported,
     ToastImportFailed,
+    ToastPathEmpty,
     // Detail screen
     DetailTitle,
     DetailDeleteTitle,

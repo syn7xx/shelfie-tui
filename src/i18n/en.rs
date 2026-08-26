@@ -88,6 +88,7 @@ pub(super) fn en(key: Message) -> &'static str {
         Message::ToastExportFailed => "Export failed: {}",
         Message::ToastImported => "Imported {}, skipped {}",
         Message::ToastImportFailed => "Import failed: {}",
+        Message::ToastPathEmpty => "Path cannot be empty",
         Message::DetailTitle => " {} Details ",
         Message::DetailDeleteTitle => " ⚠ Delete ",
         Message::DetailDeleteConfirm => "Delete \"{}\"?",

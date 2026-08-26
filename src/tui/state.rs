@@ -198,7 +198,7 @@ impl Default for UiState {
             backup_editing: false,
             backup_edit_val: String::new(),
             backup_dialog_open: false,
-            backup_dialog_selected: 0,
+            backup_dialog_selected: 1,
         }
     }
 }
