@@ -1,4 +1,5 @@
 mod app;
+mod backup;
 mod config;
 mod db;
 mod error;
@@ -23,20 +24,23 @@ struct Args {
     /// Path to SQLite database file
     #[arg(long, default_value = "~/.shelfie-tui/shelfie.db")]
     db: String,
-}
 
-fn resolve_path(path: &str) -> String {
-    if let Some(rest) = path.strip_prefix("~/") {
-        if let Ok(home) = std::env::var("HOME") {
-            return format!("{}/{}", home.trim_end_matches('/'), rest);
-        }
-    }
-    path.to_string()
+    /// Export library to a JSON backup file and exit
+    #[arg(long, value_name = "FILE_PATH", conflicts_with = "import")]
+    export: Option<String>,
+
+    /// Import library from a JSON backup file and exit
+    #[arg(long, value_name = "FILE_PATH")]
+    import: Option<String>,
+
+    /// Replace existing library on import (default is merge)
+    #[arg(long, requires = "import")]
+    replace: bool,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
-    let db_path = resolve_path(&args.db);
+    let db_path = backup::resolve_path(&args.db);
 
     // Ensure data directory exists
     if let Some(parent) = std::path::Path::new(&db_path).parent() {
@@ -60,6 +64,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rt = tokio::runtime::Runtime::new()?;
     let db = rt.block_on(db::init(&db_path))?;
     log::info!("database ready");
+
+    if let Some(path) = args.export.as_ref() {
+        let p = backup::resolve_path(path);
+        match rt.block_on(backup::export_json(&db, &p)) {
+            Ok(n) => {
+                println!("Exported {n} items to {p}");
+                return Ok(());
+            }
+            Err(e) => {
+                eprintln!("Export failed: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    if let Some(path) = args.import.as_ref() {
+        let p = backup::resolve_path(path);
+        let mode = if args.replace {
+            backup::ImportMode::Replace
+        } else {
+            backup::ImportMode::Merge
+        };
+        match rt.block_on(backup::import_json(&db, &p, mode)) {
+            Ok(s) => {
+                println!("Imported {} items, skipped {}", s.imported, s.skipped);
+                return Ok(());
+            }
+            Err(e) => {
+                eprintln!("Import failed: {e}");
+                std::process::exit(1);
+            }
+        }
+    }
 
     // One-time theme migration from DB app_settings to config.toml
     if created {
