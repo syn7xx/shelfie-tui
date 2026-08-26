@@ -12,6 +12,8 @@ const MAX_LOG_SIZE: u64 = 1024 * 1024;
 /// - Level filter comes from `RUST_LOG` (falls back to `info`).
 /// - Rotates daily **or** once a file reaches 1 MiB (whichever comes first).
 /// - Keeps the 7 most recent log files, deleting older ones automatically.
+/// - Each file's name contains the timestamp of when it was started, e.g.
+///   `shelfie_r2024-08-26_12-20-00.log`.
 pub fn init(data_dir: &str) -> Result<flexi_logger::LoggerHandle, Box<dyn std::error::Error>> {
     let logs_dir = format!("{}/{}", data_dir, LOGS_DIR);
     std::fs::create_dir_all(&logs_dir)?;
@@ -20,7 +22,7 @@ pub fn init(data_dir: &str) -> Result<flexi_logger::LoggerHandle, Box<dyn std::e
         .log_to_file(FileSpec::default().directory(&logs_dir).basename("shelfie"))
         .rotate(
             Criterion::AgeOrSize(Age::Day, MAX_LOG_SIZE),
-            Naming::Timestamps,
+            Naming::TimestampsDirect,
             Cleanup::KeepLogFiles(7),
         )
         .format_for_files(flexi_logger::detailed_format)
