@@ -27,16 +27,23 @@ pub fn download_cover_and_save(
     item_id: &str,
     item_type: ItemType,
 ) {
+    log::info!("downloading cover for {} id={item_id}", item_type.as_str());
     let client = match reqwest::blocking::Client::builder()
         .user_agent("shelfie-tui/0.1")
         .build()
     {
         Ok(c) => c,
-        Err(_) => return,
+        Err(e) => {
+            log::warn!("failed to build http client: {e}");
+            return;
+        }
     };
     let response = match client.get(cover_url).send() {
         Ok(r) => r,
-        Err(_) => return,
+        Err(e) => {
+            log::warn!("cover download failed for {item_id}: {e}");
+            return;
+        }
     };
     let ext = response
         .headers()
@@ -51,7 +58,10 @@ pub fn download_cover_and_save(
         .unwrap_or("jpg");
     let bytes = match response.bytes() {
         Ok(b) => b,
-        Err(_) => return,
+        Err(e) => {
+            log::warn!("failed to read cover body for {item_id}: {e}");
+            return;
+        }
     };
     let path = format!(
         "{}/covers/{}/{}.{}",
@@ -60,9 +70,12 @@ pub fn download_cover_and_save(
         item_id,
         ext
     );
-    if std::fs::write(&path, &bytes).is_err() {
+    log::trace!("resolved cover path: {path}");
+    if let Err(e) = std::fs::write(&path, &bytes) {
+        log::warn!("failed to write cover to {path}: {e}");
         return;
     }
+    log::debug!("cover saved to {path}");
     let db = db.clone();
     let id = item_id.to_string();
     let p = path.clone();
@@ -105,12 +118,17 @@ pub fn do_provider_search(
     item_type: ItemType,
     query: &str,
 ) -> Result<Vec<AddResult>, AppError> {
+    log::info!("provider search: {} query={query:?}", item_type.as_str());
     let results = match item_type {
         ItemType::Movie => rt.block_on(async { provider::film_ru::search(query).await }),
         ItemType::Cd => rt.block_on(async { provider::deezer::search_albums(query).await }),
         ItemType::Game => rt.block_on(async { provider::wikipedia::search_games(query).await }),
         ItemType::Book => rt.block_on(async { provider::wikipedia::search_books(query).await }),
     };
+    match &results {
+        Ok(list) => log::debug!("provider search returned {} results", list.len()),
+        Err(e) => log::warn!("provider search failed: {e}"),
+    }
     results.map(|list| {
         list.into_iter()
             .map(|r| AddResult {

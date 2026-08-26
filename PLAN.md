@@ -11,7 +11,7 @@
 | Игры    | Wikipedia (ru)         | PC, PlayStation, Xbox Series, Nintendo Switch, 3DS |
 | Музыка  | Deezer API             | CD, Digipak, Vinyl, Cassette, Digital        |
 
-**Возможности**: CRUD, парсинг метаданных через внешние источники, фильтрация/поиск, статусы (planned/in_progress/done/dropped) — для фильмов/книг/игр, рейтинг 1–10, локальный SQLite, конфигурируемые темы.
+**Возможности**: CRUD, парсинг метаданных через внешние источники, фильтрация/поиск, статусы (planned/in_progress/done/dropped) — для фильмов/книг/игр, рейтинг 1–10, локальный SQLite, настройки (`config.toml`): тема, язык (ru/en), видимые вкладки, провайдеры.
 
 **Не в скоупе**: клиент-сервер, облако, GUI.
 
@@ -25,7 +25,7 @@
 | JSON           | `serde` + `serde_json`          |
 | БД (SQLite)    | `sqlx`                          |
 | UUID           | `uuid`                          |
-| Логи           | `tracing` + `tracing-subscriber`|
+| Логи           | `log` + `flexi_logger`          |
 | CLI            | `clap`                          |
 | Асинхр.        | `tokio`                         |
 | Pre-commit     | `lefthook` (npm)                |
@@ -67,6 +67,7 @@ shelfie-tui/
 │   │   ├── cds.rs
 │   │   ├── games.rs
 │   │   └── books.rs
+│   ├── logging.rs            # файловое логирование (log + flexi_logger, ротация)
 │   ├── provider/
 │   │   ├── mod.rs            # SearchResult, MovieData, CdData, GameData, BookData
 │   │   ├── film_ru.rs        # film.ru HTML-скрейпинг (поиск + детали)
@@ -164,9 +165,9 @@ shelfie-tui/
 - [x] Окно настроек (`o`): тема, язык, видимые вкладки, выбор провайдера
 - [x] i18n (ru/en) — все строки интерфейса через `i18n::Message`
 - [ ] Импорт/экспорт JSON
-- [ ] tracing в файл
+- [x] tracing в файл (log + flexi_logger, ротация daily/по размеру, RUST_LOG)
 - [x] Карусельная навигация (зацикливание ↑/↓ в списках)
-- [x] Интеграционные тесты (79 тестов)
+- [x] Интеграционные тесты (81 тест)
 
 ---
 
@@ -219,24 +220,31 @@ pub const PLATFORMS: [&str; 9] = [
 | `Enter`           | Детальный просмотр / подтвердить    |
 | `a`               | Добавить (поиск)                    |
 | `d`               | Удалить (с подтверждением)          |
-| `s`               | Изменить статус (не для музыки)     |
-| `r`               | Изменить рейтинг                    |
+| `s`               | Статус (в деталях; не для музыки)   |
+| `r`               | Рейтинг (в деталях)                 |
 | `/`               | Поиск по библиотеке                 |
 | `f`               | Фильтр по статусу (не для музыки)   |
 | `F`               | Сброс фильтров                      |
 | `t`               | Сменить тему                        |
 | `o`               | Открыть настройки                   |
+| `?`/`h`           | Справка                             |
 | `PgUp`/`PgDn`     | Скролл страницами                   |
 | `Home`/`End`      | Начало / конец списка               |
 
+Статусы — `план → в процессе → готово → брошено`; названия стадий зависят от типа: фильмы — смотрю/готово, книги — читаю/прочитано, игры — играю/пройдено.
+
 ## 7. Провайдеры
 
-| Тип     | Файл               | Поиск                          | Детали                       |
-|---------|--------------------|--------------------------------|------------------------------|
-| Фильмы  | `film_ru.rs`       | `film.ru/search` (HTML)        | `film.ru/movies/*` (JSON-LD) |
-| Музыка  | `deezer.rs`        | `api.deezer.com/search/album`  | `api.deezer.com/album/:id`   |
-| Игры    | `wikipedia.rs`     | `ru.wikipedia.org/w/api.php`   | `ru.wikipedia.org/wiki/*`    |
-| Книги   | `wikipedia.rs`     | `ru.wikipedia.org/w/api.php`   | `ru.wikipedia.org/wiki/*`    |
+Провайдер выбирается для каждого типа в настройках (`o`) и хранится в `config.toml`. На данный момент выбор не влияет на поиск — поиск жёстко закреплён за реализованным парсером.
+
+| Тип     | Доступны в настройках                   | Реализован парсер | Поиск / детали                              |
+|---------|-----------------------------------------|-------------------|---------------------------------------------|
+| Фильмы  | film.ru (по умолч.), TMDB               | `film_ru.rs`      | `film.ru/search` (HTML) / `film.ru/movies/*` |
+| Музыка  | Deezer (по умолч.), MusicBrainz         | `deezer.rs`       | `api.deezer.com/search/album` / `album/:id` |
+| Игры    | Wikipedia                               | `wikipedia.rs`    | `ru.wikipedia.org/w/api.php` / `wiki/*`     |
+| Книги   | Wikipedia (по умолч.), OpenLibrary      | `wikipedia.rs`    | `ru.wikipedia.org/w/api.php` / `wiki/*`     |
+
+Для TMDB, MusicBrainz и OpenLibrary парсеры ещё не реализованы.
 
 ## 8. Статус
 
@@ -245,5 +253,5 @@ pub const PLATFORMS: [&str; 9] = [
 - [x] Фаза 0: Scaffold
 - [x] Фаза 1: MVP (фильмы + музыка, темы, декомпозиция)
 - [x] Фаза 2: Alpha (игры ✅, книги ✅)
-- [ ] Фаза 3: Beta (осталось: оффлайн-режим, импорт/экспорт, tracing)
+- [ ] Фаза 3: Beta (осталось: оффлайн-режим, импорт/экспорт)
 - [ ] Фаза 4: Release

@@ -4,6 +4,7 @@ mod db;
 mod error;
 mod i18n;
 mod items;
+mod logging;
 mod provider;
 mod tui;
 
@@ -51,12 +52,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|p| p.to_string_lossy().to_string())
         .unwrap_or_else(|| ".".to_string());
 
+    // File logging (rotates daily / by size, keeps last 7 files).
+    let _logger = logging::init(&data_dir)?;
+    log::info!("starting shelfie-tui (data_dir={data_dir})");
+
     // Load config (create with defaults on first run)
     let (mut config, created) = config::Config::load(&data_dir)?;
+    log::info!("config loaded (created={created})");
 
     // Tokio runtime for async DB operations (runs on its own thread pool)
     let rt = tokio::runtime::Runtime::new()?;
     let db = rt.block_on(db::init(&db_path))?;
+    log::info!("database ready");
 
     // One-time theme migration from DB app_settings to config.toml
     if created {
@@ -81,5 +88,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     stdout().execute(DisableMouseCapture)?;
 
     result?;
+    log::info!("shutting down");
     Ok(())
 }

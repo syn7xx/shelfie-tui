@@ -4,5 +4,6 @@ pub mod db;
 pub mod error;
 pub mod i18n;
 pub mod items;
+pub mod logging;
 pub mod provider;
 pub mod tui;
