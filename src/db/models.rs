@@ -17,6 +17,7 @@ pub struct LibraryItem {
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct UserItem {
+    #[serde(skip)]
     pub item_id: String,
     pub status: String,
     pub rating: Option<i32>,
@@ -29,6 +30,7 @@ pub struct UserItem {
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct MovieDetails {
+    #[serde(skip)]
     pub item_id: String,
     pub runtime_min: Option<i32>,
     pub countries: Option<String>,
@@ -39,6 +41,7 @@ pub struct MovieDetails {
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct CdDetails {
+    #[serde(skip)]
     pub item_id: String,
     pub artist: Option<String>,
     pub album_type: Option<String>,
@@ -55,6 +58,7 @@ pub struct CdDetails {
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct GameDetails {
+    #[serde(skip)]
     pub item_id: String,
     pub platform: Option<String>,
     pub developer: Option<String>,
@@ -66,6 +70,7 @@ pub struct GameDetails {
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct BookDetails {
+    #[serde(skip)]
     pub item_id: String,
     pub author: Option<String>,
     pub pages: Option<i32>,

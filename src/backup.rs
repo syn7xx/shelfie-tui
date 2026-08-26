@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use sqlx::SqlitePool;
@@ -24,8 +26,10 @@ pub struct BackupItem {
     pub description: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub user: Option<UserItem>,
     pub details: Details,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cover_base64: Option<String>,
 }
 
@@ -69,7 +73,7 @@ pub async fn export_json(pool: &SqlitePool, path: &str) -> Result<usize, AppErro
         exported_at: time::OffsetDateTime::now_utc().to_string(),
         items,
     };
-    let raw = serde_json::to_string_pretty(&backup).map_err(|e| AppError::Parse(e.to_string()))?;
+    let raw = serde_json::to_string_pretty(&backup)?;
     atomic_write(path, &raw)?;
     Ok(count)
 }
@@ -79,17 +83,103 @@ async fn read_all_items(pool: &SqlitePool) -> Result<Vec<BackupItem>, AppError> 
         .fetch_all(pool)
         .await?;
 
+    // Bulk-load the per-item tables once instead of querying per item (N+1).
+    let users: HashMap<String, UserItem> = sqlx::query_as::<_, UserItem>("SELECT * FROM user_item")
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .map(|u| (u.item_id.clone(), u))
+        .collect();
+
+    let covers: HashMap<String, Vec<u8>> =
+        sqlx::query_as::<_, (String, Vec<u8>)>("SELECT item_id, data FROM covers")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .collect();
+
+    let movies: HashMap<String, MovieDetails> =
+        sqlx::query_as::<_, MovieDetails>("SELECT * FROM movie_details")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|d| (d.item_id.clone(), d))
+            .collect();
+    let cds: HashMap<String, CdDetails> =
+        sqlx::query_as::<_, CdDetails>("SELECT * FROM cd_details")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|d| (d.item_id.clone(), d))
+            .collect();
+    let games: HashMap<String, GameDetails> =
+        sqlx::query_as::<_, GameDetails>("SELECT * FROM game_details")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|d| (d.item_id.clone(), d))
+            .collect();
+    let books: HashMap<String, BookDetails> =
+        sqlx::query_as::<_, BookDetails>("SELECT * FROM book_details")
+            .fetch_all(pool)
+            .await?
+            .into_iter()
+            .map(|d| (d.item_id.clone(), d))
+            .collect();
+
     let mut items = Vec::with_capacity(rows.len());
     for item in rows {
-        let user = sqlx::query_as::<_, UserItem>("SELECT * FROM user_item WHERE item_id = ?1")
-            .bind(&item.id)
-            .fetch_optional(pool)
-            .await?;
-        let cover = sqlx::query_scalar::<_, Vec<u8>>("SELECT data FROM covers WHERE item_id = ?1")
-            .bind(&item.id)
-            .fetch_optional(pool)
-            .await?;
-        let details = read_details(pool, &item).await?;
+        let user = users.get(&item.id).cloned();
+        let cover = covers.get(&item.id).cloned();
+        let details = match item.item_type.as_str() {
+            "movie" => {
+                Details::Movie(
+                    movies
+                        .get(&item.id)
+                        .cloned()
+                        .unwrap_or_else(|| MovieDetails {
+                            item_id: item.id.clone(),
+                            runtime_min: None,
+                            countries: None,
+                            genres: None,
+                            edition_type: None,
+                            director: None,
+                        }),
+                )
+            }
+            "cd" => Details::Cd(cds.get(&item.id).cloned().unwrap_or_else(|| CdDetails {
+                item_id: item.id.clone(),
+                artist: None,
+                album_type: None,
+                label: None,
+                catalog_number: None,
+                cd_format: None,
+                disc_count: None,
+                genres: None,
+                countries: None,
+                deezer_id: None,
+                rating: None,
+                comment: None,
+            })),
+            "game" => Details::Game(games.get(&item.id).cloned().unwrap_or_else(|| GameDetails {
+                item_id: item.id.clone(),
+                platform: None,
+                developer: None,
+                publisher: None,
+                genres: None,
+                modes: None,
+                cover_url: None,
+            })),
+            "book" => Details::Book(books.get(&item.id).cloned().unwrap_or_else(|| BookDetails {
+                item_id: item.id.clone(),
+                author: None,
+                pages: None,
+                publisher: None,
+                isbn: None,
+                genres: None,
+            })),
+            other => return Err(AppError::Other(format!("unknown item_type: {other}"))),
+        };
 
         items.push(BackupItem {
             id: item.id,
@@ -109,82 +199,13 @@ async fn read_all_items(pool: &SqlitePool) -> Result<Vec<BackupItem>, AppError> 
     Ok(items)
 }
 
-async fn read_details(pool: &SqlitePool, item: &LibraryItem) -> Result<Details, AppError> {
-    match item.item_type.as_str() {
-        "movie" => {
-            let d =
-                sqlx::query_as::<_, MovieDetails>("SELECT * FROM movie_details WHERE item_id = ?1")
-                    .bind(&item.id)
-                    .fetch_optional(pool)
-                    .await?;
-            Ok(Details::Movie(d.unwrap_or_else(|| MovieDetails {
-                item_id: item.id.clone(),
-                runtime_min: None,
-                countries: None,
-                genres: None,
-                edition_type: None,
-                director: None,
-            })))
-        }
-        "cd" => {
-            let d = sqlx::query_as::<_, CdDetails>("SELECT * FROM cd_details WHERE item_id = ?1")
-                .bind(&item.id)
-                .fetch_optional(pool)
-                .await?;
-            Ok(Details::Cd(d.unwrap_or_else(|| CdDetails {
-                item_id: item.id.clone(),
-                artist: None,
-                album_type: None,
-                label: None,
-                catalog_number: None,
-                cd_format: None,
-                disc_count: None,
-                genres: None,
-                countries: None,
-                deezer_id: None,
-                rating: None,
-                comment: None,
-            })))
-        }
-        "game" => {
-            let d =
-                sqlx::query_as::<_, GameDetails>("SELECT * FROM game_details WHERE item_id = ?1")
-                    .bind(&item.id)
-                    .fetch_optional(pool)
-                    .await?;
-            Ok(Details::Game(d.unwrap_or_else(|| GameDetails {
-                item_id: item.id.clone(),
-                platform: None,
-                developer: None,
-                publisher: None,
-                genres: None,
-                modes: None,
-                cover_url: None,
-            })))
-        }
-        "book" => {
-            let d =
-                sqlx::query_as::<_, BookDetails>("SELECT * FROM book_details WHERE item_id = ?1")
-                    .bind(&item.id)
-                    .fetch_optional(pool)
-                    .await?;
-            Ok(Details::Book(d.unwrap_or_else(|| BookDetails {
-                item_id: item.id.clone(),
-                author: None,
-                pages: None,
-                publisher: None,
-                isbn: None,
-                genres: None,
-            })))
-        }
-        other => Err(AppError::Other(format!("unknown item_type: {other}"))),
-    }
-}
-
 fn atomic_write(path: &str, contents: &str) -> Result<(), AppError> {
     let tmp = format!("{path}.tmp");
     std::fs::write(&tmp, contents).map_err(AppError::Io)?;
-    std::fs::rename(&tmp, path).map_err(AppError::Io)?;
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.into());
+    }
     Ok(())
 }
 
@@ -195,7 +216,7 @@ pub async fn import_json(
     mode: ImportMode,
 ) -> Result<ImportSummary, AppError> {
     let raw = std::fs::read_to_string(path).map_err(AppError::Io)?;
-    let backup: Backup = serde_json::from_str(&raw).map_err(|e| AppError::Parse(e.to_string()))?;
+    let backup: Backup = serde_json::from_str(&raw)?;
     if backup.version != BACKUP_VERSION {
         return Err(AppError::Other(format!(
             "unsupported backup version {} (expected {})",
@@ -213,14 +234,16 @@ pub async fn import_json(
     let mut imported = 0;
     let mut skipped = 0;
     for item in &backup.items {
-        let existing: Option<String> =
-            sqlx::query_scalar("SELECT id FROM library_items WHERE id = ?1")
-                .bind(&item.id)
-                .fetch_optional(&mut *tx)
-                .await?;
-        if existing.is_some() {
-            skipped += 1;
-            continue;
+        if mode == ImportMode::Merge {
+            let existing: Option<String> =
+                sqlx::query_scalar("SELECT id FROM library_items WHERE id = ?1")
+                    .bind(&item.id)
+                    .fetch_optional(&mut *tx)
+                    .await?;
+            if existing.is_some() {
+                skipped += 1;
+                continue;
+            }
         }
         insert_item(&mut tx, item).await?;
         imported += 1;
