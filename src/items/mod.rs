@@ -3,6 +3,7 @@ pub mod cds;
 pub mod games;
 pub mod movies;
 
+use crate::db;
 use crate::error::AppError;
 use crate::provider;
 use crate::tui::state::{AddResult, EDITIONS, ItemType, PLATFORMS};
@@ -18,16 +19,14 @@ pub enum SaveError {
     },
 }
 
-/// Download cover image and save to disk, then update DB cover_path.
+/// Download cover image bytes and save them into the `covers` table.
 pub fn download_cover_and_save(
-    data_dir: &str,
     db: &sqlx::SqlitePool,
     rt: &tokio::runtime::Runtime,
     cover_url: &str,
     item_id: &str,
-    item_type: ItemType,
 ) {
-    log::info!("downloading cover for {} id={item_id}", item_type.as_str());
+    log::info!("downloading cover for id={item_id}");
     let client = match reqwest::blocking::Client::builder()
         .user_agent("shelfie-tui/0.1")
         .build()
@@ -45,17 +44,6 @@ pub fn download_cover_and_save(
             return;
         }
     };
-    let ext = response
-        .headers()
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|ct| match ct {
-            s if s.contains("image/jpeg") => Some("jpg"),
-            s if s.contains("image/png") => Some("png"),
-            s if s.contains("image/webp") => Some("webp"),
-            _ => None,
-        })
-        .unwrap_or("jpg");
     let bytes = match response.bytes() {
         Ok(b) => b,
         Err(e) => {
@@ -63,35 +51,10 @@ pub fn download_cover_and_save(
             return;
         }
     };
-    let path = format!(
-        "{}/covers/{}/{}.{}",
-        data_dir,
-        item_type.as_str(),
-        item_id,
-        ext
-    );
-    log::trace!("resolved cover path: {path}");
-    if let Err(e) = std::fs::write(&path, &bytes) {
-        log::warn!("failed to write cover to {path}: {e}");
-        return;
-    }
-    log::debug!("cover saved to {path}");
     let db = db.clone();
     let id = item_id.to_string();
-    let p = path.clone();
-    let table = if item_type == ItemType::Cd {
-        "cd_details"
-    } else if item_type == ItemType::Game {
-        "game_details"
-    } else if item_type == ItemType::Book {
-        "book_details"
-    } else {
-        "movie_details"
-    };
-    let _ = rt.block_on(async move {
-        let query = format!("UPDATE {} SET cover_path = ?1 WHERE item_id = ?2", table);
-        sqlx::query(&query).bind(&p).bind(&id).execute(&db).await
-    });
+    let _ = rt.block_on(async move { db::queries::save_cover(&db, &id, &bytes).await });
+    log::debug!("cover saved to db for {item_id}");
 }
 
 /// Dispatch to entity-specific save function.
@@ -99,16 +62,15 @@ pub fn download_cover_and_save(
 pub fn save_from_provider(
     db: &sqlx::SqlitePool,
     rt: &tokio::runtime::Runtime,
-    data_dir: &str,
     item_type: ItemType,
     result: &AddResult,
     selection: usize,
 ) -> Result<(), SaveError> {
     match item_type {
-        ItemType::Movie => movies::save(db, rt, data_dir, result, EDITIONS[selection]),
-        ItemType::Cd => cds::save(db, rt, data_dir, result),
-        ItemType::Game => games::save(db, rt, data_dir, result, PLATFORMS[selection]),
-        ItemType::Book => books::save(db, rt, data_dir, result),
+        ItemType::Movie => movies::save(db, rt, result, EDITIONS[selection]),
+        ItemType::Cd => cds::save(db, rt, result),
+        ItemType::Game => games::save(db, rt, result, PLATFORMS[selection]),
+        ItemType::Book => books::save(db, rt, result),
     }
 }
 

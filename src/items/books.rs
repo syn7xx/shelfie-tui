@@ -1,7 +1,7 @@
 use crate::db;
 use crate::db::models::BookDetails;
 use crate::provider;
-use crate::tui::state::{AddResult, ItemType};
+use crate::tui::state::AddResult;
 
 use super::{SaveError, download_cover_and_save};
 
@@ -10,7 +10,6 @@ use super::{SaveError, download_cover_and_save};
 pub fn save(
     db: &sqlx::SqlitePool,
     rt: &tokio::runtime::Runtime,
-    data_dir: &str,
     result: &AddResult,
 ) -> Result<(), SaveError> {
     let data = rt.block_on(async { provider::wikipedia::get_book_details(&result.url).await });
@@ -50,13 +49,12 @@ pub fn save(
                         } else {
                             Some(data.subjects.join(", "))
                         },
-                        cover_path: None,
                     },
                 )
                 .await
             });
             if let (Ok(item), Some(url)) = (&create_result, &cover_url) {
-                download_cover_and_save(data_dir, db, rt, url, &item.id, ItemType::Book);
+                download_cover_and_save(db, rt, url, &item.id);
             }
         }
         Err(_) => {
@@ -74,7 +72,6 @@ pub fn save(
                         publisher: None,
                         isbn: None,
                         genres: None,
-                        cover_path: None,
                     },
                 )
                 .await

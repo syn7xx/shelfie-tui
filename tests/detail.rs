@@ -182,7 +182,7 @@ fn test_detail_movie_minimal_data() {
         book_isbn: None,
         book_pages: None,
         book_genres: None,
-        cover_path: None,
+        has_cover: false,
     };
     let mut state = UiState::default();
     let theme = common::make_theme();

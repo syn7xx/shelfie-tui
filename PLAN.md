@@ -56,7 +56,8 @@ shelfie-tui/
 │   ├── db/
 │   │   ├── mod.rs
 │   │   ├── models.rs         # LibraryItem, MovieDetails, CdDetails, GameDetails, BookDetails
-│   │   ├── queries.rs        # CRUD: library_items + user_item
+│   │   ├── queries.rs        # CRUD: library_items + user_item + обложки
+│   │   ├── cover.rs          # обложки: save_cover, get_cover (BLOB в SQLite)
 │   │   ├── movie.rs
 │   │   ├── cd.rs
 │   │   ├── game.rs
@@ -132,7 +133,7 @@ shelfie-tui/
 ### Фаза 2: Alpha (Книги + Игры)
 
 **2.1 Игры**:
-- [x] Модель `GameDetails`: platform, developer, publisher, genres, modes, cover_url, cover_path
+- [x] Модель `GameDetails`: platform, developer, publisher, genres, modes, cover_url
 - [x] Парсер `wikipedia.rs`: поиск через Wikipedia API + парсинг карточки игры
 - [x] Поиск фильтруется категорией `Компьютерные_игры_по_алфавиту`
 - [x] Платформенный пикер: PC, PS3/4/5, Xbox Series/One/360, Switch, 3DS
@@ -142,7 +143,7 @@ shelfie-tui/
 - [x] Дубликаты: проверка по названию + платформе
 
 **2.2 Книги**:
-- [x] Модель `BookDetails`: author, pages, publisher, isbn, genres, cover_path
+- [x] Модель `BookDetails`: author, pages, publisher, isbn, genres
 - [x] Парсер `wikipedia.rs`: поиск через Wikipedia API + парсинг карточки книги
 - [x] Поиск фильтруется категорией `Книги_по_алфавиту`
 - [x] Обложки: скачивание из Wikipedia, отображение в деталях
@@ -185,10 +186,11 @@ shelfie-tui/
 
 ```sql
 library_items  (id, item_type, title, original_title, year, description, created_at, updated_at)
-movie_details  (item_id, runtime_min, countries, genres, edition_type, director, cover_path)
-cd_details     (item_id, artist, album_type, label, catalog_number, cd_format, disc_count, genres, countries, deezer_id, rating, comment, cover_path)
-game_details   (item_id, platform, developer, publisher, genres, modes, cover_url, cover_path)
-book_details   (item_id, author, pages, publisher, isbn, genres, cover_path)
+movie_details  (item_id, runtime_min, countries, genres, edition_type, director)
+cd_details     (item_id, artist, album_type, label, catalog_number, cd_format, disc_count, genres, countries, deezer_id, rating, comment)
+game_details   (item_id, platform, developer, publisher, genres, modes, cover_url)
+book_details   (item_id, author, pages, publisher, isbn, genres)
+covers         (item_id, data BLOB)  -- обложки хранятся в БД
 user_item      (item_id, status, rating, comment, started_at, finished_at)
 app_settings   (key, value)
 ```

@@ -140,7 +140,7 @@ pub struct DetailData {
     pub book_isbn: Option<String>,
     pub book_pages: Option<i32>,
     pub book_genres: Option<String>,
-    pub cover_path: Option<String>,
+    pub has_cover: bool,
 }
 
 pub struct ListItem {

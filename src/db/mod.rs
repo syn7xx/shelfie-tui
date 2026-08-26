@@ -1,5 +1,6 @@
 pub mod book;
 pub mod cd;
+pub mod cover;
 pub mod game;
 pub mod models;
 pub mod movie;

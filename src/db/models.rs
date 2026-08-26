@@ -35,7 +35,6 @@ pub struct MovieDetails {
     pub genres: Option<String>,
     pub edition_type: Option<String>,
     pub director: Option<String>,
-    pub cover_path: Option<String>,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
@@ -52,7 +51,6 @@ pub struct CdDetails {
     pub deezer_id: Option<i64>,
     pub rating: Option<i32>,
     pub comment: Option<String>,
-    pub cover_path: Option<String>,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
@@ -64,7 +62,6 @@ pub struct GameDetails {
     pub genres: Option<String>,
     pub modes: Option<String>,
     pub cover_url: Option<String>,
-    pub cover_path: Option<String>,
 }
 
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
@@ -75,5 +72,4 @@ pub struct BookDetails {
     pub publisher: Option<String>,
     pub isbn: Option<String>,
     pub genres: Option<String>,
-    pub cover_path: Option<String>,
 }

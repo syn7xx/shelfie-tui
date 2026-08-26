@@ -62,7 +62,6 @@ impl AppState {
                     match items::save_from_provider(
                         &self.db,
                         &self.rt,
-                        &self.data_dir,
                         item_type,
                         &r,
                         self.ui.add_selected,
@@ -120,14 +119,7 @@ impl AppState {
                         } else {
                             let title = r.title.clone();
                             let item_type = ITEM_TYPES[self.ui.active_tab];
-                            match items::save_from_provider(
-                                &self.db,
-                                &self.rt,
-                                &self.data_dir,
-                                item_type,
-                                &r,
-                                0,
-                            ) {
+                            match items::save_from_provider(&self.db, &self.rt, item_type, &r, 0) {
                                 Ok(()) => {
                                     self.notify(
                                         i18n::fmt(

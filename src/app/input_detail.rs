@@ -136,13 +136,6 @@ impl AppState {
             .as_ref()
             .map(|d| d.title.clone())
             .unwrap_or_default();
-        if let Some(ref cover_path) = self
-            .detail_data
-            .as_ref()
-            .and_then(|d| d.cover_path.as_ref())
-        {
-            let _ = std::fs::remove_file(cover_path);
-        }
         let _ = self
             .rt
             .block_on(async { db::queries::delete_item(&self.db, &id).await });
@@ -200,6 +193,13 @@ impl AppState {
             None
         };
 
+        // Load cover bytes from the covers table (BLOB), if any
+        let cover_bytes = self
+            .rt
+            .block_on(async { db::queries::get_cover(&self.db, id).await })
+            .ok()
+            .flatten();
+
         self.detail_data = item.map(|li| {
             let item_type = ItemType::from_str(&li.item_type).unwrap_or(ItemType::Movie);
             DetailData {
@@ -233,12 +233,7 @@ impl AppState {
                 book_isbn: book.as_ref().and_then(|b| b.isbn.clone()),
                 book_pages: book.as_ref().and_then(|b| b.pages),
                 book_genres: book.as_ref().and_then(|b| b.genres.clone()),
-                cover_path: movie
-                    .as_ref()
-                    .and_then(|m| m.cover_path.clone())
-                    .or_else(|| cd.as_ref().and_then(|c| c.cover_path.clone()))
-                    .or_else(|| game.as_ref().and_then(|g| g.cover_path.clone()))
-                    .or_else(|| book.as_ref().and_then(|b| b.cover_path.clone())),
+                has_cover: cover_bytes.is_some(),
             }
         });
 
@@ -248,21 +243,12 @@ impl AppState {
                 Some(Picker::from_query_stdio().unwrap_or_else(|_| Picker::from_fontsize((7, 14))));
         }
 
-        // Load cover image if available
-        self.cover_protocol = self
-            .detail_data
-            .as_ref()
-            .and_then(|d| d.cover_path.as_ref())
-            .and_then(|cover_path| {
-                let path = std::path::Path::new(cover_path);
-                if !path.exists() {
-                    return None;
-                }
-                let reader = image::ImageReader::open(cover_path).ok()?;
-                let img = reader.decode().ok()?;
-                self.cover_picker
-                    .as_ref()
-                    .map(|picker| picker.new_resize_protocol(img))
-            });
+        // Decode the cover bytes into a resize protocol for rendering
+        self.cover_protocol = cover_bytes.and_then(|bytes| {
+            let img = image::load_from_memory(&bytes).ok()?;
+            self.cover_picker
+                .as_ref()
+                .map(|picker| picker.new_resize_protocol(img))
+        });
     }
 }

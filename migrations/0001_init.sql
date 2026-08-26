@@ -34,6 +34,14 @@ CREATE INDEX IF NOT EXISTS idx_library_items_title ON library_items(title);
 CREATE INDEX IF NOT EXISTS idx_user_item_status ON user_item(status);
 
 -- ═══════════════════════════════════════════════
+-- Covers (binary image data)
+-- ═══════════════════════════════════════════════
+CREATE TABLE IF NOT EXISTS covers (
+    item_id TEXT PRIMARY KEY NOT NULL REFERENCES library_items(id) ON DELETE CASCADE,
+    data    BLOB NOT NULL
+);
+
+-- ═══════════════════════════════════════════════
 -- Movie details
 -- ═══════════════════════════════════════════════
 CREATE TABLE IF NOT EXISTS movie_details (
@@ -42,8 +50,7 @@ CREATE TABLE IF NOT EXISTS movie_details (
     countries    TEXT,
     genres       TEXT,
     edition_type TEXT,
-    director     TEXT,
-    cover_path   TEXT
+    director     TEXT
 );
 
 -- ═══════════════════════════════════════════════
@@ -61,8 +68,7 @@ CREATE TABLE IF NOT EXISTS cd_details (
     countries      TEXT,
     deezer_id      INTEGER,
     rating         INTEGER,
-    comment        TEXT,
-    cover_path     TEXT
+    comment        TEXT
 );
 
 -- ═══════════════════════════════════════════════
@@ -75,8 +81,7 @@ CREATE TABLE IF NOT EXISTS game_details (
     publisher  TEXT,
     genres     TEXT,
     modes      TEXT,
-    cover_url  TEXT,
-    cover_path TEXT
+    cover_url  TEXT
 );
 
 -- ═══════════════════════════════════════════════
@@ -88,6 +93,5 @@ CREATE TABLE IF NOT EXISTS book_details (
     pages      INTEGER,
     publisher  TEXT,
     isbn       TEXT,
-    genres     TEXT,
-    cover_path TEXT
+    genres     TEXT
 );

@@ -1,7 +1,7 @@
 use crate::db;
 use crate::db::models::CdDetails;
 use crate::provider;
-use crate::tui::state::{AddResult, ItemType};
+use crate::tui::state::AddResult;
 
 use super::{SaveError, download_cover_and_save};
 
@@ -10,7 +10,6 @@ use super::{SaveError, download_cover_and_save};
 pub fn save(
     db: &sqlx::SqlitePool,
     rt: &tokio::runtime::Runtime,
-    data_dir: &str,
     result: &AddResult,
 ) -> Result<(), SaveError> {
     let id = result
@@ -54,13 +53,12 @@ pub fn save(
                 deezer_id: data.deezer_id,
                 rating: None,
                 comment: None,
-                cover_path: None,
             },
         )
         .await
     });
     if let (Ok(item), Some(url)) = (&create_result, &cover_url) {
-        download_cover_and_save(data_dir, db, rt, url, &item.id, ItemType::Cd);
+        download_cover_and_save(db, rt, url, &item.id);
     }
     Ok(())
 }

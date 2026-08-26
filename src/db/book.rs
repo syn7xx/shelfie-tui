@@ -44,8 +44,8 @@ pub async fn create_book(
     .await?;
 
     sqlx::query(
-        "INSERT INTO book_details (item_id, author, pages, publisher, isbn, genres, cover_path) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        "INSERT INTO book_details (item_id, author, pages, publisher, isbn, genres) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
     )
     .bind(&id)
     .bind(&details.author)
@@ -53,7 +53,6 @@ pub async fn create_book(
     .bind(&details.publisher)
     .bind(&details.isbn)
     .bind(&details.genres)
-    .bind(&details.cover_path)
     .execute(pool)
     .await?;
 

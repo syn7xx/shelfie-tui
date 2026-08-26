@@ -114,7 +114,7 @@ pub fn make_movie_detail() -> DetailData {
         book_isbn: None,
         book_pages: None,
         book_genres: None,
-        cover_path: None,
+        has_cover: false,
     }
 }
 
@@ -144,7 +144,7 @@ pub fn make_cd_detail() -> DetailData {
         book_isbn: None,
         book_pages: None,
         book_genres: None,
-        cover_path: None,
+        has_cover: false,
     }
 }
 
@@ -203,7 +203,7 @@ pub fn make_book_detail() -> DetailData {
         book_isbn: Some("978-5-389-01663-2".into()),
         book_pages: Some(480),
         book_genres: Some("satire, fantasy, romance".into()),
-        cover_path: None,
+        has_cover: false,
     }
 }
 
@@ -233,7 +233,7 @@ pub fn make_book_detail_minimal() -> DetailData {
         book_isbn: None,
         book_pages: None,
         book_genres: None,
-        cover_path: None,
+        has_cover: false,
     }
 }
 

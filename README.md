@@ -131,7 +131,8 @@ src/
 ├── db/                  # БД: модели, запросы
 │   ├── mod.rs           # init, миграции
 │   ├── models.rs        # LibraryItem, UserItem, MovieDetails, CdDetails, GameDetails, BookDetails
-│   ├── queries.rs       # CRUD: library_items, user_item
+│   ├── queries.rs       # CRUD: library_items, user_item + обложки (BLOB)
+│   ├── cover.rs         # обложки: save_cover, get_cover (BLOB в SQLite)
 │   ├── movie.rs
 │   ├── cd.rs
 │   ├── game.rs

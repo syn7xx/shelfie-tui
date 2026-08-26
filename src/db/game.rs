@@ -40,14 +40,13 @@ pub async fn create_game(
         .await?;
 
     sqlx::query(
-        "INSERT INTO game_details (item_id, platform, developer, publisher, cover_url, cover_path) VALUES (?1, ?2, ?3, ?4, ?5, ?6)"
+        "INSERT INTO game_details (item_id, platform, developer, publisher, cover_url) VALUES (?1, ?2, ?3, ?4, ?5)"
     )
         .bind(&id)
         .bind(&details.platform)
         .bind(&details.developer)
         .bind(&details.publisher)
         .bind(&details.cover_url)
-        .bind(&details.cover_path)
         .execute(pool)
         .await?;
 

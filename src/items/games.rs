@@ -1,7 +1,7 @@
 use crate::db;
 use crate::db::models::GameDetails;
 use crate::provider;
-use crate::tui::state::{AddResult, ItemType};
+use crate::tui::state::AddResult;
 
 use super::{SaveError, download_cover_and_save};
 
@@ -10,7 +10,6 @@ use super::{SaveError, download_cover_and_save};
 pub fn save(
     db: &sqlx::SqlitePool,
     rt: &tokio::runtime::Runtime,
-    data_dir: &str,
     result: &AddResult,
     platform: &str,
 ) -> Result<(), SaveError> {
@@ -47,13 +46,12 @@ pub fn save(
                         genres: None,
                         modes: None,
                         cover_url: data.cover_url,
-                        cover_path: None,
                     },
                 )
                 .await
             });
             if let (Ok(item), Some(url)) = (&create_result, &cover_url) {
-                download_cover_and_save(data_dir, db, rt, url, &item.id, ItemType::Game);
+                download_cover_and_save(db, rt, url, &item.id);
             }
         }
         Err(_) => {
@@ -72,7 +70,6 @@ pub fn save(
                         genres: None,
                         modes: None,
                         cover_url: None,
-                        cover_path: None,
                     },
                 )
                 .await
