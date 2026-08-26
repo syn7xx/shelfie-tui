@@ -92,6 +92,11 @@ pub struct UiState {
     pub settings_cursor: usize,
     pub settings_editing_key: bool,
     pub settings_key_val: String,
+    pub backup_path: String,
+    pub backup_editing: bool,
+    pub backup_edit_val: String,
+    pub backup_dialog_open: bool,
+    pub backup_dialog_selected: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -189,6 +194,11 @@ impl Default for UiState {
             settings_cursor: 0,
             settings_editing_key: false,
             settings_key_val: String::new(),
+            backup_path: "~/.shelfie-tui/backup.json".into(),
+            backup_editing: false,
+            backup_edit_val: String::new(),
+            backup_dialog_open: false,
+            backup_dialog_selected: 0,
         }
     }
 }
@@ -221,6 +231,8 @@ pub enum ClickTarget {
     SettingsSection(usize),
     /// Select settings option at index
     SettingsOption(usize),
+    /// Select an import-mode dialog option (0=Replace, 1=Merge, 2=Cancel)
+    ImportDialogOption(usize),
 }
 
 pub const ITEM_TYPES: [ItemType; 4] = [

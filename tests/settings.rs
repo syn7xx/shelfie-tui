@@ -39,7 +39,7 @@ fn test_settings_general_shows_theme_and_language() {
 fn test_settings_about_shows_version() {
     let theme = common::make_theme();
     let mut state = UiState {
-        settings_section: 3,
+        settings_section: 4,
         ..UiState::default()
     };
     let config = Config::default();

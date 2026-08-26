@@ -1,3 +1,4 @@
+mod data;
 mod general;
 mod providers;
 mod tabs;
@@ -15,7 +16,7 @@ use crate::i18n::{self, Message};
 use crate::tui::state::{ClickRegion, ClickTarget, UiState};
 use crate::tui::theme::Theme;
 
-const SECTIONS: usize = 4;
+const SECTIONS: usize = 5;
 
 /// Marker shown before the currently selected row.
 const MARKER: &str = "▸ ";
@@ -29,6 +30,7 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect, con
         i18n::t(config.language, Message::SectionGeneral),
         i18n::t(config.language, Message::SectionTabs),
         i18n::t(config.language, Message::SectionProviders),
+        i18n::t(config.language, Message::SectionData),
         i18n::t(config.language, Message::SectionAbout),
     ];
 
@@ -78,10 +80,49 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect, con
         0 => general::render(f, state, theme, cols[1], config),
         1 => tabs::render(f, state, theme, cols[1], config),
         2 => providers::render(f, state, theme, cols[1], config),
+        3 => data::render(f, state, theme, cols[1], config),
         _ => render_about(f, theme, cols[1], config),
     }
 
     render_footer(f, theme, chunks[1], config);
+
+    if state.backup_dialog_open {
+        let inner = crate::tui::components::render_modal_frame(
+            f,
+            area,
+            i18n::t(config.language, Message::ImportDialogTitle),
+            theme,
+        );
+        let labels = [
+            i18n::t(config.language, Message::ImportModeReplace),
+            i18n::t(config.language, Message::ImportModeMerge),
+            i18n::t(config.language, Message::ImportModeCancel),
+        ];
+        let rows: Vec<Line> = labels
+            .iter()
+            .enumerate()
+            .map(|(i, label)| {
+                let (prefix, style) = if i == state.backup_dialog_selected {
+                    (MARKER, theme.row_selected_style())
+                } else {
+                    ("  ", Style::default().fg(theme.fg))
+                };
+                Line::from(Span::styled(format!("{prefix}{label}"), style))
+            })
+            .collect();
+        f.render_widget(Paragraph::new(rows), inner);
+        for (i, _) in labels.iter().enumerate() {
+            state.click_regions.push(ClickRegion {
+                area: Rect {
+                    x: inner.x,
+                    y: inner.y + i as u16,
+                    width: inner.width,
+                    height: 1,
+                },
+                target: ClickTarget::ImportDialogOption(i),
+            });
+        }
+    }
 }
 
 /// Render a list of labeled options with cursor highlighting and click regions.
