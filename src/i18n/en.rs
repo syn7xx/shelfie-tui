@@ -159,5 +159,13 @@ pub(super) fn en(key: Message) -> &'static str {
         Message::EditCoverPresent => "current cover present — leave empty to keep",
         Message::HelpActEdit => "edit",
         Message::ToastUpdated => "\"{}\" updated",
+        Message::PickerTitle => " Choose cover ",
+        Message::PickerEmpty => "Folder is empty",
+        Message::PickerErrRead => "Failed to open folder: {}",
+        Message::PickerHint => {
+            " ↑↓: select  Enter: open/choose  ←: up  Space: preview  .: hidden  Esc: cancel"
+        }
+        Message::PickerNoPreview => "no preview",
+        Message::PickerPreviewHint => "Space: show preview",
     }
 }

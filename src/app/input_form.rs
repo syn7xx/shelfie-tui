@@ -77,12 +77,20 @@ impl AppState {
                 if is_save {
                     self.submit_manual_form();
                 } else {
-                    let form = self.ui.manual_form.as_mut().unwrap();
-                    if form.fields[form.active].kind == FieldKind::Picker {
-                        form.cycle_picker();
-                    } else {
-                        form.editing = true;
-                        form.cursor = form.fields[form.active].value.len();
+                    let kind = {
+                        let form = self.ui.manual_form.as_ref().unwrap();
+                        form.fields[form.active].kind
+                    };
+                    match kind {
+                        FieldKind::Picker => {
+                            self.ui.manual_form.as_mut().unwrap().cycle_picker();
+                        }
+                        FieldKind::CoverPath => self.open_cover_picker(),
+                        FieldKind::Text | FieldKind::Number => {
+                            let form = self.ui.manual_form.as_mut().unwrap();
+                            form.editing = true;
+                            form.cursor = form.fields[form.active].value.len();
+                        }
                     }
                 }
             }
@@ -429,5 +437,268 @@ mod tests {
         app.input_detail(KeyCode::Char('e'));
         assert_eq!(app.ui.screen, ActiveScreen::Detail);
         assert!(app.ui.manual_form.is_none());
+    }
+
+    fn focus_cover_field(app: &mut AppState) {
+        let cover = app
+            .ui
+            .manual_form
+            .as_ref()
+            .unwrap()
+            .field_index(Message::FieldCoverPath)
+            .unwrap();
+        let form = app.ui.manual_form.as_mut().unwrap();
+        form.active = cover;
+        form.editing = false;
+    }
+
+    #[test]
+    fn test_enter_on_cover_field_opens_browser_without_editing() {
+        let (mut app, dir) = test_app();
+        app.config.cover_dir = dir.path().to_string_lossy().to_string();
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+
+        app.input_edit(KeyCode::Enter);
+
+        assert!(app.ui.file_picker.is_some(), "browser opens");
+        assert!(
+            !app.ui.manual_form.as_ref().unwrap().editing,
+            "cover field never enters text editing"
+        );
+        assert_eq!(app.ui.file_picker.as_ref().unwrap().dir, dir.path());
+    }
+
+    #[test]
+    fn test_cancel_cover_browser_keeps_field_and_screen() {
+        let (mut app, dir) = test_app();
+        app.config.cover_dir = dir.path().to_string_lossy().to_string();
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+        app.ui
+            .manual_form
+            .as_mut()
+            .unwrap()
+            .set_value(Message::FieldCoverPath, "/keep/this.png");
+
+        app.input_edit(KeyCode::Enter);
+        app.input_cover_picker(KeyCode::Esc);
+
+        assert!(app.ui.file_picker.is_none());
+        assert_eq!(app.ui.screen, ActiveScreen::EditItem);
+        assert_eq!(
+            app.ui
+                .manual_form
+                .as_ref()
+                .unwrap()
+                .text(Message::FieldCoverPath),
+            "/keep/this.png"
+        );
+    }
+
+    #[test]
+    fn test_selecting_cover_fills_field_and_remembers_dir() {
+        let (mut app, dir) = test_app();
+        let root = dir.path().join("pics");
+        let sub = root.join("sub");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("cover.png"), b"x").unwrap();
+        app.config.cover_dir = root.to_string_lossy().to_string();
+
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+        app.input_edit(KeyCode::Enter);
+
+        // entries in root: "..", "sub"; select and enter the directory.
+        app.input_cover_picker(KeyCode::Down);
+        app.input_cover_picker(KeyCode::Enter);
+        assert_eq!(app.ui.file_picker.as_ref().unwrap().dir, sub);
+
+        // entries in sub: "..", "cover.png"; select the file.
+        app.input_cover_picker(KeyCode::Down);
+        app.input_cover_picker(KeyCode::Enter);
+
+        assert!(
+            app.ui.file_picker.is_none(),
+            "browser closes after choosing"
+        );
+        let chosen = app
+            .ui
+            .manual_form
+            .as_ref()
+            .unwrap()
+            .text(Message::FieldCoverPath)
+            .to_string();
+        assert!(chosen.ends_with("sub/cover.png"), "field filled: {chosen}");
+        assert_eq!(app.config.cover_dir, sub.to_string_lossy().to_string());
+    }
+
+    #[test]
+    fn test_clicking_cover_file_row_chooses_it() {
+        let (mut app, dir) = test_app();
+        std::fs::write(dir.path().join("m.png"), b"x").unwrap();
+        app.config.cover_dir = dir.path().to_string_lossy().to_string();
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+        app.input_edit(KeyCode::Enter);
+
+        let file_idx = app
+            .ui
+            .file_picker
+            .as_ref()
+            .unwrap()
+            .entries
+            .iter()
+            .position(|e| e.name == "m.png")
+            .unwrap();
+        app.input_cover_picker_mouse(Some(ClickTarget::FilePickerRow(file_idx)));
+
+        assert!(app.ui.file_picker.is_none());
+        assert!(
+            app.ui
+                .manual_form
+                .as_ref()
+                .unwrap()
+                .text(Message::FieldCoverPath)
+                .ends_with("m.png")
+        );
+    }
+
+    #[test]
+    fn test_backspace_in_browser_moves_to_parent() {
+        let (mut app, dir) = test_app();
+        let sub = dir.path().join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        app.config.cover_dir = sub.to_string_lossy().to_string();
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+        app.input_edit(KeyCode::Enter);
+        assert_eq!(app.ui.file_picker.as_ref().unwrap().dir, sub);
+
+        app.input_cover_picker(KeyCode::Backspace);
+        assert_eq!(app.ui.file_picker.as_ref().unwrap().dir, dir.path());
+    }
+
+    #[test]
+    fn test_dot_in_browser_toggles_hidden() {
+        let (mut app, dir) = test_app();
+        std::fs::write(dir.path().join(".secret.png"), b"x").unwrap();
+        app.config.cover_dir = dir.path().to_string_lossy().to_string();
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+        app.input_edit(KeyCode::Enter);
+        assert!(
+            !app.ui
+                .file_picker
+                .as_ref()
+                .unwrap()
+                .entries
+                .iter()
+                .any(|e| e.name == ".secret.png")
+        );
+
+        app.input_cover_picker(KeyCode::Char('.'));
+        assert!(app.ui.file_picker.as_ref().unwrap().show_hidden);
+        assert!(
+            app.ui
+                .file_picker
+                .as_ref()
+                .unwrap()
+                .entries
+                .iter()
+                .any(|e| e.name == ".secret.png")
+        );
+    }
+
+    #[test]
+    fn test_clicking_dir_row_enters_it() {
+        let (mut app, dir) = test_app();
+        let sub = dir.path().join("Anime");
+        std::fs::create_dir(&sub).unwrap();
+        app.config.cover_dir = dir.path().to_string_lossy().to_string();
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+        app.input_edit(KeyCode::Enter);
+
+        let dir_idx = app
+            .ui
+            .file_picker
+            .as_ref()
+            .unwrap()
+            .entries
+            .iter()
+            .position(|e| e.name == "Anime")
+            .unwrap();
+        app.input_cover_picker_mouse(Some(ClickTarget::FilePickerRow(dir_idx)));
+
+        assert_eq!(app.ui.file_picker.as_ref().unwrap().dir, sub);
+    }
+
+    #[test]
+    fn test_space_in_browser_toggles_preview_request() {
+        let (mut app, dir) = test_app();
+        std::fs::write(dir.path().join("c.png"), b"x").unwrap();
+        app.config.cover_dir = dir.path().to_string_lossy().to_string();
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+        app.input_edit(KeyCode::Enter);
+
+        assert!(!app.ui.file_picker.as_ref().unwrap().show_preview);
+        app.input_cover_picker(KeyCode::Char(' '));
+        assert!(app.ui.file_picker.as_ref().unwrap().show_preview);
+        app.input_cover_picker(KeyCode::Down);
+        assert!(
+            !app.ui.file_picker.as_ref().unwrap().show_preview,
+            "moving clears the preview request"
+        );
+    }
+
+    #[test]
+    fn test_preview_decoded_only_on_request() {
+        let (mut app, dir) = test_app();
+        let cover = dir.path().join("c.png");
+        image::RgbaImage::new(2, 2).save(&cover).unwrap();
+        app.config.cover_dir = dir.path().to_string_lossy().to_string();
+        let id = seed_movie(&app);
+        app.ui.detail_id = id;
+        app.begin_edit_item();
+        focus_cover_field(&mut app);
+        app.input_edit(KeyCode::Enter);
+
+        let idx = app
+            .ui
+            .file_picker
+            .as_ref()
+            .unwrap()
+            .entries
+            .iter()
+            .position(|e| e.name == "c.png")
+            .unwrap();
+        app.ui.file_picker.as_mut().unwrap().selected = idx;
+
+        app.sync_picker_preview();
+        assert!(app.picker_protocol.is_none(), "no decode without a request");
+        assert!(app.picker_preview_path.is_none());
+
+        app.input_cover_picker(KeyCode::Char(' '));
+        app.sync_picker_preview();
+        assert!(app.picker_protocol.is_some(), "decode happens on request");
+        assert!(app.picker_preview_path.is_some());
     }
 }

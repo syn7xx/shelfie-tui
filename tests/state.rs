@@ -130,6 +130,19 @@ fn test_translation_table() {
     );
     assert_eq!(i18n::t(Locale::Ru, i18n::Message::OptionTheme), "Тема");
     assert_eq!(i18n::t(Locale::En, i18n::Message::OptionTheme), "Theme");
+
+    // Cover file browser strings exist in both locales.
+    for msg in [
+        i18n::Message::PickerTitle,
+        i18n::Message::PickerEmpty,
+        i18n::Message::PickerErrRead,
+        i18n::Message::PickerHint,
+        i18n::Message::PickerNoPreview,
+        i18n::Message::PickerPreviewHint,
+    ] {
+        assert!(!i18n::t(Locale::Ru, msg).is_empty(), "ru {msg:?}");
+        assert!(!i18n::t(Locale::En, msg).is_empty(), "en {msg:?}");
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════

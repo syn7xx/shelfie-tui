@@ -17,6 +17,9 @@ pub struct Config {
     pub providers: ProvidersConfig,
     #[serde(default)]
     pub tmdb: TmdbConfig,
+    /// Last directory used by the cover file browser (empty = fall back to home).
+    #[serde(default)]
+    pub cover_dir: String,
 }
 
 fn default_theme() -> String {
@@ -31,6 +34,7 @@ impl Default for Config {
             tabs: TabsConfig::default(),
             providers: ProvidersConfig::default(),
             tmdb: TmdbConfig::default(),
+            cover_dir: String::new(),
         }
     }
 }

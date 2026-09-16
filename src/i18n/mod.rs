@@ -212,6 +212,13 @@ pub enum Message {
     EditCoverPresent,
     HelpActEdit,
     ToastUpdated,
+    // Cover file browser
+    PickerTitle,
+    PickerEmpty,
+    PickerErrRead,
+    PickerHint,
+    PickerNoPreview,
+    PickerPreviewHint,
 }
 
 /// Translate a message key into the active language.

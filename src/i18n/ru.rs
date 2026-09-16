@@ -159,5 +159,13 @@ pub(super) fn ru(key: Message) -> &'static str {
         Message::EditCoverPresent => "текущая обложка есть — оставьте пустым, чтобы сохранить",
         Message::HelpActEdit => "редактировать",
         Message::ToastUpdated => "«{}» обновлено",
+        Message::PickerTitle => " Выбор обложки ",
+        Message::PickerEmpty => "Папка пуста",
+        Message::PickerErrRead => "Не удалось открыть папку: {}",
+        Message::PickerHint => {
+            " ↑↓: выбор  Enter: открыть/выбрать  ←: вверх  Space: превью  .: скрытые  Esc: отмена"
+        }
+        Message::PickerNoPreview => "нет превью",
+        Message::PickerPreviewHint => "Space: показать превью",
     }
 }

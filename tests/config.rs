@@ -12,6 +12,7 @@ fn default_roundtrip() {
     assert_eq!(back.language, Locale::Ru);
     assert!(back.tabs.movie);
     assert_eq!(back.providers.get(ItemType::Movie), ProviderName::FilmRu);
+    assert_eq!(back.cover_dir, "");
 }
 
 #[test]
@@ -29,6 +30,7 @@ fn missing_fields_fall_back_to_defaults() {
     assert_eq!(cfg.language, Locale::Ru);
     assert!(cfg.tabs.book);
     assert_eq!(cfg.providers.get(ItemType::Cd), ProviderName::Deezer);
+    assert_eq!(cfg.cover_dir, "", "missing cover_dir falls back to empty");
 }
 
 #[test]

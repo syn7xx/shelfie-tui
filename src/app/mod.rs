@@ -2,6 +2,7 @@ mod input_add;
 mod input_detail;
 mod input_form;
 mod input_library;
+mod input_picker;
 mod input_settings;
 
 use crossterm::event::{self, Event, KeyCode, MouseButton, MouseEventKind};
@@ -18,7 +19,7 @@ use std::time::Duration;
 
 use crate::config::Config;
 use crate::db;
-use crate::tui::screens::{add_item, detail, help, item_form, library, settings};
+use crate::tui::screens::{add_item, cover_picker, detail, help, item_form, library, settings};
 use crate::tui::state::{
     ActiveScreen, ClickTarget, DetailData, ITEM_TYPES, ListItem, Notification, NotificationLevel,
     STATUS_FILTERS, TAB_CD, UiState, latin_key,
@@ -67,6 +68,9 @@ pub struct AppState {
     pub detail_data: Option<DetailData>,
     pub cover_picker: Option<Picker>,
     pub cover_protocol: Option<StatefulProtocol>,
+    /// Preview of the file highlighted in the cover browser.
+    pub picker_protocol: Option<StatefulProtocol>,
+    pub picker_preview_path: Option<std::path::PathBuf>,
     pub notification: Option<Notification>,
     pub config: Config,
     /// Dynamic visible row count computed from terminal height during render.
@@ -100,6 +104,8 @@ impl AppState {
             detail_data: None,
             cover_picker: None,
             cover_protocol: None,
+            picker_protocol: None,
+            picker_preview_path: None,
             notification: None,
             config,
             visible_rows: 20,
@@ -186,6 +192,9 @@ impl AppState {
         self.ui.click_regions.clear();
 
         let area = f.area();
+        if self.ui.file_picker.is_some() {
+            self.sync_picker_preview();
+        }
         // Compute how many list rows fit on screen (same formula as in library::render_table).
         // area.height minus: header(3) + status_bar(1) + table overhead(4: borders+header+scrollbar)
         self.visible_rows = (area.height as usize).saturating_sub(8).max(1);
@@ -215,6 +224,17 @@ impl AppState {
             ActiveScreen::Settings => {
                 settings::render(f, &mut self.ui, &self.theme, area, &self.config)
             }
+        }
+
+        // Cover file browser overlay (drawn above the form it was opened from).
+        if self.ui.file_picker.is_some() {
+            cover_picker::render(
+                f,
+                &mut self.ui,
+                &self.theme,
+                area,
+                &mut self.picker_protocol,
+            );
         }
 
         // Toast notification overlay
@@ -265,6 +285,11 @@ impl AppState {
             other => other,
         };
 
+        if self.ui.file_picker.is_some() {
+            self.input_cover_picker(code);
+            return;
+        }
+
         match self.ui.screen {
             ActiveScreen::Library => self.input_library(code),
             ActiveScreen::AddItem => self.input_add(code),
@@ -278,6 +303,26 @@ impl AppState {
     fn dispatch_mouse(&mut self, mouse: crossterm::event::MouseEvent) {
         let col = mouse.column;
         let row = mouse.row;
+
+        // The cover browser captures all mouse input while it is open.
+        if self.ui.file_picker.is_some() {
+            match mouse.kind {
+                MouseEventKind::ScrollDown => self.input_cover_picker(KeyCode::Down),
+                MouseEventKind::ScrollUp => self.input_cover_picker(KeyCode::Up),
+                MouseEventKind::Down(MouseButton::Left) => {
+                    let target = self
+                        .ui
+                        .click_regions
+                        .iter()
+                        .rev()
+                        .find(|r| point_in_rect(col, row, &r.area))
+                        .map(|r| r.target.clone());
+                    self.input_cover_picker_mouse(target);
+                }
+                _ => {}
+            }
+            return;
+        }
 
         // Track tab hover on mouse move / drag
         if matches!(mouse.kind, MouseEventKind::Moved | MouseEventKind::Drag(_)) {
