@@ -8,14 +8,17 @@ pub async fn find_duplicate_cd(
     pool: &SqlitePool,
     title: &str,
     year: Option<i32>,
+    exclude_id: Option<&str>,
 ) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar::<_, String>(
-        "SELECT id FROM library_items WHERE item_type = 'cd' AND title = ?1 AND (?2 IS NULL OR year = ?2) LIMIT 1"
+        "SELECT id FROM library_items WHERE item_type = 'cd' AND title = ?1 \
+         AND (?2 IS NULL OR year = ?2) AND (?3 IS NULL OR id != ?3) LIMIT 1",
     )
-        .bind(title)
-        .bind(year)
-        .fetch_optional(pool)
-        .await
+    .bind(title)
+    .bind(year)
+    .bind(exclude_id)
+    .fetch_optional(pool)
+    .await
 }
 
 pub async fn create_cd(
@@ -63,6 +66,48 @@ pub async fn create_cd(
         .await?;
 
     get_item(pool, &id).await.map(|o| o.unwrap())
+}
+
+pub async fn update_cd(
+    pool: &SqlitePool,
+    id: &str,
+    title: &str,
+    original_title: Option<&str>,
+    year: Option<i32>,
+    description: Option<&str>,
+    details: &CdDetails,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    sqlx::query(
+        "UPDATE library_items SET title = ?2, original_title = ?3, year = ?4, description = ?5, \
+         updated_at = datetime('now') WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(title)
+    .bind(original_title)
+    .bind(year)
+    .bind(description)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "UPDATE cd_details SET artist = ?2, album_type = ?3, label = ?4, catalog_number = ?5, \
+         cd_format = ?6, disc_count = ?7, genres = ?8 WHERE item_id = ?1",
+    )
+    .bind(id)
+    .bind(&details.artist)
+    .bind(&details.album_type)
+    .bind(&details.label)
+    .bind(&details.catalog_number)
+    .bind(&details.cd_format)
+    .bind(details.disc_count)
+    .bind(&details.genres)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(())
 }
 
 pub async fn get_cd_details(

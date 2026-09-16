@@ -8,14 +8,18 @@ pub async fn find_duplicate_game(
     pool: &SqlitePool,
     title: &str,
     platform: &str,
+    exclude_id: Option<&str>,
 ) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar::<_, String>(
-        "SELECT li.id FROM library_items li JOIN game_details gd ON li.id = gd.item_id WHERE li.item_type = 'game' AND li.title = ?1 AND gd.platform = ?2 LIMIT 1"
+        "SELECT li.id FROM library_items li JOIN game_details gd ON li.id = gd.item_id \
+         WHERE li.item_type = 'game' AND li.title = ?1 AND gd.platform = ?2 \
+         AND (?3 IS NULL OR li.id != ?3) LIMIT 1",
     )
-        .bind(title)
-        .bind(platform)
-        .fetch_optional(pool)
-        .await
+    .bind(title)
+    .bind(platform)
+    .bind(exclude_id)
+    .fetch_optional(pool)
+    .await
 }
 
 pub async fn create_game(
@@ -56,6 +60,43 @@ pub async fn create_game(
         .await?;
 
     get_item(pool, &id).await.map(|o| o.unwrap())
+}
+
+pub async fn update_game(
+    pool: &SqlitePool,
+    id: &str,
+    title: &str,
+    original_title: Option<&str>,
+    year: Option<i32>,
+    description: Option<&str>,
+    details: &GameDetails,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    sqlx::query(
+        "UPDATE library_items SET title = ?2, original_title = ?3, year = ?4, description = ?5, \
+         updated_at = datetime('now') WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(title)
+    .bind(original_title)
+    .bind(year)
+    .bind(description)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "UPDATE game_details SET platform = ?2, developer = ?3, publisher = ?4 WHERE item_id = ?1",
+    )
+    .bind(id)
+    .bind(&details.platform)
+    .bind(&details.developer)
+    .bind(&details.publisher)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(())
 }
 
 pub async fn get_game_details(

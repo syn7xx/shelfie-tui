@@ -8,14 +8,17 @@ pub async fn find_duplicate_movie(
     pool: &SqlitePool,
     title: &str,
     year: Option<i32>,
+    exclude_id: Option<&str>,
 ) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar::<_, String>(
-        "SELECT id FROM library_items WHERE item_type = 'movie' AND title = ?1 AND (?2 IS NULL OR year = ?2) LIMIT 1"
+        "SELECT id FROM library_items WHERE item_type = 'movie' AND title = ?1 \
+         AND (?2 IS NULL OR year = ?2) AND (?3 IS NULL OR id != ?3) LIMIT 1",
     )
-        .bind(title)
-        .bind(year)
-        .fetch_optional(pool)
-        .await
+    .bind(title)
+    .bind(year)
+    .bind(exclude_id)
+    .fetch_optional(pool)
+    .await
 }
 
 pub async fn create_movie(
@@ -57,6 +60,46 @@ pub async fn create_movie(
         .await?;
 
     get_item(pool, &id).await.map(|o| o.unwrap())
+}
+
+pub async fn update_movie(
+    pool: &SqlitePool,
+    id: &str,
+    title: &str,
+    original_title: Option<&str>,
+    year: Option<i32>,
+    description: Option<&str>,
+    details: &MovieDetails,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    sqlx::query(
+        "UPDATE library_items SET title = ?2, original_title = ?3, year = ?4, description = ?5, \
+         updated_at = datetime('now') WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(title)
+    .bind(original_title)
+    .bind(year)
+    .bind(description)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "UPDATE movie_details SET runtime_min = ?2, countries = ?3, genres = ?4, edition_type = ?5, \
+         director = ?6 WHERE item_id = ?1",
+    )
+    .bind(id)
+    .bind(details.runtime_min)
+    .bind(&details.countries)
+    .bind(&details.genres)
+    .bind(&details.edition_type)
+    .bind(&details.director)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(())
 }
 
 pub async fn get_movie_details(

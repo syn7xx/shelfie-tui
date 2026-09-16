@@ -81,6 +81,20 @@ fn test_manual_form_shows_game_fields() {
 }
 
 #[test]
+fn test_game_form_has_no_legacy_fields() {
+    let form = ManualForm::new(ItemType::Game, String::new());
+    assert!(form.field_index(Message::FieldPlatform).is_some());
+    assert!(form.field_index(Message::FieldDeveloper).is_some());
+    assert!(form.field_index(Message::FieldPublisher).is_some());
+    // title, original title, year, platform, developer, publisher, description, cover
+    assert_eq!(
+        form.fields.len(),
+        8,
+        "game form has no dead genre/mode fields"
+    );
+}
+
+#[test]
 fn test_manual_form_shows_book_fields() {
     let mut state = manual_state(ItemType::Book, "Книга");
     let theme = common::make_theme();

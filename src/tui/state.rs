@@ -107,6 +107,8 @@ pub struct UiState {
 pub enum ActiveScreen {
     Library,
     AddItem,
+    /// Editing an existing record through the shared item form.
+    EditItem,
     Detail,
     Help,
     Settings,
@@ -181,7 +183,35 @@ impl FormField {
     }
 }
 
-/// State of the manual-entry form (offline add mode).
+/// Whether the form creates a new entry or edits an existing one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FormContext {
+    Create,
+    Edit { item_id: String, has_cover: bool },
+}
+
+impl FormContext {
+    /// The id of the record being edited, if any.
+    pub fn item_id(&self) -> Option<&str> {
+        match self {
+            Self::Edit { item_id, .. } => Some(item_id),
+            Self::Create => None,
+        }
+    }
+
+    /// Whether the form is editing a record that already has a cover.
+    pub fn has_cover(&self) -> bool {
+        matches!(
+            self,
+            Self::Edit {
+                has_cover: true,
+                ..
+            }
+        )
+    }
+}
+
+/// State of the manual-entry form (offline add mode / edit mode).
 #[derive(Debug, Clone)]
 pub struct ManualForm {
     pub item_type: ItemType,
@@ -190,6 +220,8 @@ pub struct ManualForm {
     pub active: usize,
     pub editing: bool,
     pub cursor: usize,
+    /// Whether saving creates a new entry or updates an existing one.
+    pub context: FormContext,
 }
 
 impl ManualForm {
@@ -201,6 +233,7 @@ impl ManualForm {
             active: 0,
             editing: false,
             cursor: 0,
+            context: FormContext::Create,
         };
         form.fields.push(FormField::text(Message::FieldTitle));
         form.fields
@@ -220,8 +253,6 @@ impl ManualForm {
                     .push(FormField::picker(Message::FieldPlatform, &PLATFORMS));
                 form.fields.push(FormField::text(Message::FieldDeveloper));
                 form.fields.push(FormField::text(Message::FieldPublisher));
-                form.fields.push(FormField::text(Message::FieldGenres));
-                form.fields.push(FormField::text(Message::FieldModes));
             }
             ItemType::Book => {
                 form.fields.push(FormField::text(Message::FieldAuthor));
@@ -263,6 +294,17 @@ impl ManualForm {
     pub fn set_value(&mut self, label: Message, value: &str) {
         if let Some(i) = self.field_index(label) {
             self.fields[i].value = value.to_string();
+        }
+    }
+
+    /// Select a picker option by value, falling back to the first option.
+    pub fn set_picker(&mut self, label: Message, value: Option<&str>) {
+        if let Some(i) = self.field_index(label) {
+            if let Some(v) = value {
+                if let Some(pos) = self.fields[i].options.iter().position(|o| *o == v) {
+                    self.fields[i].picker_index = pos;
+                }
+            }
         }
     }
 

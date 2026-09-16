@@ -24,8 +24,8 @@ pub fn save(
     let Ok(data) = data else {
         return Ok(());
     };
-    let dup =
-        rt.block_on(async { db::queries::find_duplicate_cd(db, &data.title, data.year).await });
+    let dup = rt
+        .block_on(async { db::queries::find_duplicate_cd(db, &data.title, data.year, None).await });
     if let Ok(Some(_)) = dup {
         return Err(SaveError::Duplicate {
             title: data.title.clone(),

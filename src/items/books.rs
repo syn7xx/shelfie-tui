@@ -19,8 +19,9 @@ pub fn save(
         Err(_) => (result.title.clone(), result.original_title.clone(), None),
     };
 
-    let dup = rt
-        .block_on(async { db::queries::find_duplicate_book(db, &title, author.as_deref()).await });
+    let dup = rt.block_on(async {
+        db::queries::find_duplicate_book(db, &title, author.as_deref(), None).await
+    });
     if let Ok(Some(_)) = dup {
         return Err(SaveError::Duplicate {
             title,

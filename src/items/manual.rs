@@ -1,9 +1,11 @@
+use std::str::FromStr;
+
 use sqlx::SqlitePool;
 
 use crate::db;
 use crate::db::models::{BookDetails, CdDetails, GameDetails, MovieDetails};
 use crate::i18n::{self, Locale, Message};
-use crate::tui::state::{ItemType, ManualForm};
+use crate::tui::state::{FormContext, ItemType, ManualForm};
 
 /// Error produced while saving a manual (offline) entry.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,11 +86,202 @@ fn save_cover_if(
     }
 }
 
+fn num(v: Option<i32>) -> String {
+    v.map(|n| n.to_string()).unwrap_or_default()
+}
+
+/// Build an edit-context form pre-filled from an existing library record.
+pub fn load_form(
+    db: &SqlitePool,
+    rt: &tokio::runtime::Runtime,
+    id: &str,
+) -> Result<ManualForm, ManualError> {
+    let item = rt
+        .block_on(db::queries::get_item(db, id))
+        .map_err(|e| ManualError::Db(e.to_string()))?
+        .ok_or_else(|| ManualError::Db(format!("item {id} not found")))?;
+
+    let item_type = ItemType::from_str(&item.item_type).unwrap_or(ItemType::Movie);
+    let has_cover = rt
+        .block_on(db::queries::get_cover(db, id))
+        .map_err(|e| ManualError::Db(e.to_string()))?
+        .is_some();
+
+    let mut form = ManualForm::new(item_type, item.title.clone());
+    form.context = FormContext::Edit {
+        item_id: id.to_string(),
+        has_cover,
+    };
+    form.set_value(
+        Message::FieldOriginalTitle,
+        item.original_title.as_deref().unwrap_or(""),
+    );
+    form.set_value(Message::FieldYear, &num(item.year));
+    form.set_value(
+        Message::FieldDescription,
+        item.description.as_deref().unwrap_or(""),
+    );
+
+    match item_type {
+        ItemType::Movie => {
+            let d = rt
+                .block_on(db::queries::get_movie_details(db, id))
+                .map_err(|e| ManualError::Db(e.to_string()))?;
+            if let Some(d) = d {
+                form.set_picker(Message::FieldEdition, d.edition_type.as_deref());
+                form.set_value(Message::FieldRuntime, &num(d.runtime_min));
+                form.set_value(Message::FieldDirector, d.director.as_deref().unwrap_or(""));
+                form.set_value(
+                    Message::FieldCountries,
+                    d.countries.as_deref().unwrap_or(""),
+                );
+                form.set_value(Message::FieldGenres, d.genres.as_deref().unwrap_or(""));
+            }
+        }
+        ItemType::Game => {
+            let d = rt
+                .block_on(db::queries::get_game_details(db, id))
+                .map_err(|e| ManualError::Db(e.to_string()))?;
+            if let Some(d) = d {
+                form.set_picker(Message::FieldPlatform, d.platform.as_deref());
+                form.set_value(
+                    Message::FieldDeveloper,
+                    d.developer.as_deref().unwrap_or(""),
+                );
+                form.set_value(
+                    Message::FieldPublisher,
+                    d.publisher.as_deref().unwrap_or(""),
+                );
+            }
+        }
+        ItemType::Book => {
+            let d = rt
+                .block_on(db::queries::get_book_details(db, id))
+                .map_err(|e| ManualError::Db(e.to_string()))?;
+            if let Some(d) = d {
+                form.set_value(Message::FieldAuthor, d.author.as_deref().unwrap_or(""));
+                form.set_value(Message::FieldPages, &num(d.pages));
+                form.set_value(
+                    Message::FieldPublisher,
+                    d.publisher.as_deref().unwrap_or(""),
+                );
+                form.set_value(Message::FieldIsbn, d.isbn.as_deref().unwrap_or(""));
+                form.set_value(Message::FieldGenres, d.genres.as_deref().unwrap_or(""));
+            }
+        }
+        ItemType::Cd => {
+            let d = rt
+                .block_on(db::queries::get_cd_details(db, id))
+                .map_err(|e| ManualError::Db(e.to_string()))?;
+            if let Some(d) = d {
+                form.set_value(Message::FieldArtist, d.artist.as_deref().unwrap_or(""));
+                form.set_value(
+                    Message::FieldAlbumType,
+                    d.album_type.as_deref().unwrap_or(""),
+                );
+                form.set_value(Message::FieldLabel, d.label.as_deref().unwrap_or(""));
+                form.set_value(
+                    Message::FieldCatalogNumber,
+                    d.catalog_number.as_deref().unwrap_or(""),
+                );
+                form.set_value(Message::FieldFormat, d.cd_format.as_deref().unwrap_or(""));
+                form.set_value(Message::FieldDiscCount, &num(d.disc_count));
+                form.set_value(Message::FieldGenres, d.genres.as_deref().unwrap_or(""));
+            }
+        }
+    }
+
+    Ok(form)
+}
+
 fn duplicate(title: &str, platform: Option<String>) -> ManualError {
     ManualError::Duplicate {
         title: title.to_string(),
         platform,
     }
+}
+
+fn db_err(e: sqlx::Error) -> ManualError {
+    ManualError::Db(e.to_string())
+}
+
+/// Values shared by every item type, read from the form.
+struct CommonFields {
+    title: String,
+    original: Option<String>,
+    year: Option<i32>,
+    description: Option<String>,
+    cover: Option<Vec<u8>>,
+}
+
+/// Read and validate the fields common to all types.
+fn collect(form: &ManualForm) -> Result<CommonFields, ManualError> {
+    let title = form.text(Message::FieldTitle).trim().to_string();
+    if title.is_empty() {
+        return Err(ManualError::EmptyTitle);
+    }
+    Ok(CommonFields {
+        title,
+        original: opt(form.text(Message::FieldOriginalTitle)),
+        year: parse_num(form, Message::FieldYear)?,
+        description: opt(form.text(Message::FieldDescription)),
+        cover: load_cover(form.text(Message::FieldCoverPath))?,
+    })
+}
+
+fn movie_details_from(form: &ManualForm) -> Result<MovieDetails, ManualError> {
+    Ok(MovieDetails {
+        item_id: String::new(),
+        runtime_min: parse_num(form, Message::FieldRuntime)?,
+        countries: opt(form.text(Message::FieldCountries)),
+        genres: opt(form.text(Message::FieldGenres)),
+        edition_type: form.picker_value(Message::FieldEdition).map(str::to_string),
+        director: opt(form.text(Message::FieldDirector)),
+    })
+}
+
+fn game_details_from(form: &ManualForm) -> Result<GameDetails, ManualError> {
+    Ok(GameDetails {
+        item_id: String::new(),
+        platform: form
+            .picker_value(Message::FieldPlatform)
+            .map(str::to_string),
+        developer: opt(form.text(Message::FieldDeveloper)),
+        publisher: opt(form.text(Message::FieldPublisher)),
+        // Game genres/modes are not managed by the form (see change design).
+        genres: None,
+        modes: None,
+        cover_url: None,
+    })
+}
+
+fn book_details_from(form: &ManualForm) -> Result<BookDetails, ManualError> {
+    Ok(BookDetails {
+        item_id: String::new(),
+        author: opt(form.text(Message::FieldAuthor)),
+        pages: parse_num(form, Message::FieldPages)?,
+        publisher: opt(form.text(Message::FieldPublisher)),
+        isbn: opt(form.text(Message::FieldIsbn)),
+        genres: opt(form.text(Message::FieldGenres)),
+    })
+}
+
+fn cd_details_from(form: &ManualForm) -> Result<CdDetails, ManualError> {
+    Ok(CdDetails {
+        item_id: String::new(),
+        artist: opt(form.text(Message::FieldArtist)),
+        album_type: opt(form.text(Message::FieldAlbumType)),
+        label: opt(form.text(Message::FieldLabel)),
+        catalog_number: opt(form.text(Message::FieldCatalogNumber)),
+        cd_format: opt(form.text(Message::FieldFormat)),
+        disc_count: parse_num(form, Message::FieldDiscCount)?,
+        genres: opt(form.text(Message::FieldGenres)),
+        // Unmanaged columns are preserved by `update_cd`; `create_cd` defaults them.
+        countries: None,
+        deezer_id: None,
+        rating: None,
+        comment: None,
+    })
 }
 
 /// Create a library entry from a manual form, without any network access.
@@ -97,139 +290,224 @@ pub fn save_manual(
     rt: &tokio::runtime::Runtime,
     form: &ManualForm,
 ) -> Result<(), ManualError> {
-    let title = form.text(Message::FieldTitle).trim().to_string();
-    if title.is_empty() {
-        return Err(ManualError::EmptyTitle);
-    }
-    let original = opt(form.text(Message::FieldOriginalTitle));
-    let year = parse_num(form, Message::FieldYear)?;
-    let description = opt(form.text(Message::FieldDescription));
-    let cover = load_cover(form.text(Message::FieldCoverPath))?;
+    let c = collect(form)?;
 
     match form.item_type {
         ItemType::Movie => {
-            let exists = rt
-                .block_on(db::queries::find_duplicate_movie(db, &title, year))
-                .map_err(|e| ManualError::Db(e.to_string()))?;
-            if exists.is_some() {
-                return Err(duplicate(&title, None));
+            let details = movie_details_from(form)?;
+            if rt
+                .block_on(db::queries::find_duplicate_movie(
+                    db, &c.title, c.year, None,
+                ))
+                .map_err(db_err)?
+                .is_some()
+            {
+                return Err(duplicate(&c.title, None));
             }
-            let details = MovieDetails {
-                item_id: String::new(),
-                runtime_min: parse_num(form, Message::FieldRuntime)?,
-                countries: opt(form.text(Message::FieldCountries)),
-                genres: opt(form.text(Message::FieldGenres)),
-                edition_type: form.picker_value(Message::FieldEdition).map(str::to_string),
-                director: opt(form.text(Message::FieldDirector)),
-            };
             let item = rt
                 .block_on(db::queries::create_movie(
                     db,
-                    &title,
-                    original.as_deref(),
-                    year,
-                    description.as_deref(),
+                    &c.title,
+                    c.original.as_deref(),
+                    c.year,
+                    c.description.as_deref(),
                     &details,
                 ))
-                .map_err(|e| ManualError::Db(e.to_string()))?;
-            save_cover_if(db, rt, &item.id, cover);
+                .map_err(db_err)?;
+            save_cover_if(db, rt, &item.id, c.cover);
         }
         ItemType::Game => {
-            let platform = form
-                .picker_value(Message::FieldPlatform)
-                .unwrap_or("")
-                .to_string();
-            let exists = rt
-                .block_on(db::queries::find_duplicate_game(db, &title, &platform))
-                .map_err(|e| ManualError::Db(e.to_string()))?;
-            if exists.is_some() {
-                return Err(duplicate(&title, Some(platform.clone())));
+            let details = game_details_from(form)?;
+            let platform = details.platform.clone().unwrap_or_default();
+            if rt
+                .block_on(db::queries::find_duplicate_game(
+                    db, &c.title, &platform, None,
+                ))
+                .map_err(db_err)?
+                .is_some()
+            {
+                return Err(duplicate(&c.title, Some(platform)));
             }
-            let details = GameDetails {
-                item_id: String::new(),
-                platform: Some(platform),
-                developer: opt(form.text(Message::FieldDeveloper)),
-                publisher: opt(form.text(Message::FieldPublisher)),
-                genres: opt(form.text(Message::FieldGenres)),
-                modes: opt(form.text(Message::FieldModes)),
-                cover_url: None,
-            };
             let item = rt
                 .block_on(db::queries::create_game(
                     db,
-                    &title,
-                    original.as_deref(),
-                    year,
-                    description.as_deref(),
+                    &c.title,
+                    c.original.as_deref(),
+                    c.year,
+                    c.description.as_deref(),
                     &details,
                 ))
-                .map_err(|e| ManualError::Db(e.to_string()))?;
-            save_cover_if(db, rt, &item.id, cover);
+                .map_err(db_err)?;
+            save_cover_if(db, rt, &item.id, c.cover);
         }
         ItemType::Book => {
-            let author = opt(form.text(Message::FieldAuthor));
-            let exists = rt
+            let details = book_details_from(form)?;
+            if rt
                 .block_on(db::queries::find_duplicate_book(
                     db,
-                    &title,
-                    author.as_deref(),
+                    &c.title,
+                    details.author.as_deref(),
+                    None,
                 ))
-                .map_err(|e| ManualError::Db(e.to_string()))?;
-            if exists.is_some() {
-                return Err(duplicate(&title, None));
+                .map_err(db_err)?
+                .is_some()
+            {
+                return Err(duplicate(&c.title, None));
             }
-            let details = BookDetails {
-                item_id: String::new(),
-                author,
-                pages: parse_num(form, Message::FieldPages)?,
-                publisher: opt(form.text(Message::FieldPublisher)),
-                isbn: opt(form.text(Message::FieldIsbn)),
-                genres: opt(form.text(Message::FieldGenres)),
-            };
             let item = rt
                 .block_on(db::queries::create_book(
                     db,
-                    &title,
-                    original.as_deref(),
-                    year,
-                    description.as_deref(),
+                    &c.title,
+                    c.original.as_deref(),
+                    c.year,
+                    c.description.as_deref(),
                     &details,
                 ))
-                .map_err(|e| ManualError::Db(e.to_string()))?;
-            save_cover_if(db, rt, &item.id, cover);
+                .map_err(db_err)?;
+            save_cover_if(db, rt, &item.id, c.cover);
         }
         ItemType::Cd => {
-            let exists = rt
-                .block_on(db::queries::find_duplicate_cd(db, &title, year))
-                .map_err(|e| ManualError::Db(e.to_string()))?;
-            if exists.is_some() {
-                return Err(duplicate(&title, None));
+            let details = cd_details_from(form)?;
+            if rt
+                .block_on(db::queries::find_duplicate_cd(db, &c.title, c.year, None))
+                .map_err(db_err)?
+                .is_some()
+            {
+                return Err(duplicate(&c.title, None));
             }
-            let details = CdDetails {
-                item_id: String::new(),
-                artist: opt(form.text(Message::FieldArtist)),
-                album_type: opt(form.text(Message::FieldAlbumType)),
-                label: opt(form.text(Message::FieldLabel)),
-                catalog_number: opt(form.text(Message::FieldCatalogNumber)),
-                cd_format: opt(form.text(Message::FieldFormat)),
-                disc_count: parse_num(form, Message::FieldDiscCount)?,
-                genres: opt(form.text(Message::FieldGenres)),
-                countries: None,
-                deezer_id: None,
-                rating: None,
-                comment: None,
-            };
             let item = rt
                 .block_on(db::queries::create_cd(
                     db,
-                    &title,
-                    original.as_deref(),
-                    year,
-                    description.as_deref(),
+                    &c.title,
+                    c.original.as_deref(),
+                    c.year,
+                    c.description.as_deref(),
                     &details,
                 ))
-                .map_err(|e| ManualError::Db(e.to_string()))?;
-            save_cover_if(db, rt, &item.id, cover);
+                .map_err(db_err)?;
+            save_cover_if(db, rt, &item.id, c.cover);
+        }
+    }
+    Ok(())
+}
+
+/// Update an existing library entry from a manual form, without network access.
+///
+/// `id` identifies the record being edited; the duplicate check excludes it so
+/// saving without changing the key fields is not treated as a duplicate.
+pub fn update_manual(
+    db: &SqlitePool,
+    rt: &tokio::runtime::Runtime,
+    id: &str,
+    form: &ManualForm,
+) -> Result<(), ManualError> {
+    let c = collect(form)?;
+
+    match form.item_type {
+        ItemType::Movie => {
+            let details = movie_details_from(form)?;
+            if rt
+                .block_on(db::queries::find_duplicate_movie(
+                    db,
+                    &c.title,
+                    c.year,
+                    Some(id),
+                ))
+                .map_err(db_err)?
+                .is_some()
+            {
+                return Err(duplicate(&c.title, None));
+            }
+            rt.block_on(db::queries::update_movie(
+                db,
+                id,
+                &c.title,
+                c.original.as_deref(),
+                c.year,
+                c.description.as_deref(),
+                &details,
+            ))
+            .map_err(db_err)?;
+            save_cover_if(db, rt, id, c.cover);
+        }
+        ItemType::Game => {
+            let details = game_details_from(form)?;
+            let platform = details.platform.clone().unwrap_or_default();
+            if rt
+                .block_on(db::queries::find_duplicate_game(
+                    db,
+                    &c.title,
+                    &platform,
+                    Some(id),
+                ))
+                .map_err(db_err)?
+                .is_some()
+            {
+                return Err(duplicate(&c.title, Some(platform)));
+            }
+            rt.block_on(db::queries::update_game(
+                db,
+                id,
+                &c.title,
+                c.original.as_deref(),
+                c.year,
+                c.description.as_deref(),
+                &details,
+            ))
+            .map_err(db_err)?;
+            save_cover_if(db, rt, id, c.cover);
+        }
+        ItemType::Book => {
+            let details = book_details_from(form)?;
+            if rt
+                .block_on(db::queries::find_duplicate_book(
+                    db,
+                    &c.title,
+                    details.author.as_deref(),
+                    Some(id),
+                ))
+                .map_err(db_err)?
+                .is_some()
+            {
+                return Err(duplicate(&c.title, None));
+            }
+            rt.block_on(db::queries::update_book(
+                db,
+                id,
+                &c.title,
+                c.original.as_deref(),
+                c.year,
+                c.description.as_deref(),
+                &details,
+            ))
+            .map_err(db_err)?;
+            save_cover_if(db, rt, id, c.cover);
+        }
+        ItemType::Cd => {
+            let details = cd_details_from(form)?;
+            if rt
+                .block_on(db::queries::find_duplicate_cd(
+                    db,
+                    &c.title,
+                    c.year,
+                    Some(id),
+                ))
+                .map_err(db_err)?
+                .is_some()
+            {
+                return Err(duplicate(&c.title, None));
+            }
+            rt.block_on(db::queries::update_cd(
+                db,
+                id,
+                &c.title,
+                c.original.as_deref(),
+                c.year,
+                c.description.as_deref(),
+                &details,
+            ))
+            .map_err(db_err)?;
+            save_cover_if(db, rt, id, c.cover);
         }
     }
     Ok(())

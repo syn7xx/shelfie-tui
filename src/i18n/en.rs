@@ -137,7 +137,6 @@ pub(super) fn en(key: Message) -> &'static str {
         Message::FieldPlatform => "Platform",
         Message::FieldDeveloper => "Developer",
         Message::FieldPublisher => "Publisher",
-        Message::FieldModes => "Modes",
         Message::FieldAuthor => "Author",
         Message::FieldPages => "Pages",
         Message::FieldIsbn => "ISBN",
@@ -152,5 +151,13 @@ pub(super) fn en(key: Message) -> &'static str {
         Message::FormErrNumber => "Invalid number in field \"{}\"",
         Message::FormErrCoverRead => "Failed to read cover: {}",
         Message::FormErrCoverImage => "File is not an image: {}",
+        Message::EditItemTitle => " ✎ Edit item (Esc: cancel) ",
+        Message::EditSaveRow => "💾 Save changes",
+        Message::EditManualHint => {
+            " ↑↓: field  Enter: edit/select  choose \"Save\" to store  Esc: back"
+        }
+        Message::EditCoverPresent => "current cover present — leave empty to keep",
+        Message::HelpActEdit => "edit",
+        Message::ToastUpdated => "\"{}\" updated",
     }
 }

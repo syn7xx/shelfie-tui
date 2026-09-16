@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use crate::config::Config;
 use crate::db;
-use crate::tui::screens::{add_item, detail, help, library, settings};
+use crate::tui::screens::{add_item, detail, help, item_form, library, settings};
 use crate::tui::state::{
     ActiveScreen, ClickTarget, DetailData, ITEM_TYPES, ListItem, Notification, NotificationLevel,
     STATUS_FILTERS, TAB_CD, UiState, latin_key,
@@ -199,6 +199,7 @@ impl AppState {
                 &self.config,
             ),
             ActiveScreen::AddItem => add_item::render(f, &mut self.ui, &self.theme, area),
+            ActiveScreen::EditItem => item_form::render(f, &mut self.ui, &self.theme, area),
             ActiveScreen::Detail => {
                 detail::render(
                     f,
@@ -247,8 +248,10 @@ impl AppState {
 
     fn dispatch_key(&mut self, key: crossterm::event::KeyEvent) {
         // Normalize Cyrillic to Latin for hotkeys only (not text input)
-        let in_text = matches!(self.ui.screen, ActiveScreen::AddItem)
-            || self.ui.search_active
+        let in_text = matches!(
+            self.ui.screen,
+            ActiveScreen::AddItem | ActiveScreen::EditItem
+        ) || self.ui.search_active
             || self.ui.detail_rating_input
             || self.ui.settings_editing_key;
         let code = match key.code {
@@ -265,6 +268,7 @@ impl AppState {
         match self.ui.screen {
             ActiveScreen::Library => self.input_library(code),
             ActiveScreen::AddItem => self.input_add(code),
+            ActiveScreen::EditItem => self.input_edit(code),
             ActiveScreen::Detail => self.input_detail(code),
             ActiveScreen::Help => self.input_help(code),
             ActiveScreen::Settings => self.input_settings(code),
@@ -342,6 +346,7 @@ impl AppState {
         match self.ui.screen {
             ActiveScreen::Library => self.input_library_mouse(target),
             ActiveScreen::AddItem => self.input_add_mouse(target),
+            ActiveScreen::EditItem => self.input_form_mouse(target),
             ActiveScreen::Detail => self.input_detail_mouse(target),
             ActiveScreen::Help => self.input_help_mouse(target),
             ActiveScreen::Settings => self.input_settings_mouse(target),

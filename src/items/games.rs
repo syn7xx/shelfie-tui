@@ -20,7 +20,8 @@ pub fn save(
         Err(_) => (result.title.clone(), None),
     };
 
-    let dup = rt.block_on(async { db::queries::find_duplicate_game(db, &title, platform).await });
+    let dup =
+        rt.block_on(async { db::queries::find_duplicate_game(db, &title, platform, None).await });
     if let Ok(Some(_)) = dup {
         return Err(SaveError::Duplicate {
             title,

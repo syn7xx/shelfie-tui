@@ -137,7 +137,6 @@ pub(super) fn ru(key: Message) -> &'static str {
         Message::FieldPlatform => "Платформа",
         Message::FieldDeveloper => "Разработчик",
         Message::FieldPublisher => "Издатель",
-        Message::FieldModes => "Режимы",
         Message::FieldAuthor => "Автор",
         Message::FieldPages => "Страницы",
         Message::FieldIsbn => "ISBN",
@@ -152,5 +151,13 @@ pub(super) fn ru(key: Message) -> &'static str {
         Message::FormErrNumber => "Некорректное число в поле «{}»",
         Message::FormErrCoverRead => "Не удалось прочитать обложку: {}",
         Message::FormErrCoverImage => "Файл не является изображением: {}",
+        Message::EditItemTitle => " ✎ Редактирование (Esc: отмена) ",
+        Message::EditSaveRow => "💾 Сохранить изменения",
+        Message::EditManualHint => {
+            " ↑↓: поле  Enter: изменить/выбрать  выберите «Сохранить» — записать  Esc: назад"
+        }
+        Message::EditCoverPresent => "текущая обложка есть — оставьте пустым, чтобы сохранить",
+        Message::HelpActEdit => "редактировать",
+        Message::ToastUpdated => "«{}» обновлено",
     }
 }

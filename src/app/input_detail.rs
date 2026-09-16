@@ -108,6 +108,9 @@ impl AppState {
                     self.needs_load = true;
                 }
             }
+            KeyCode::Char('e') => {
+                self.begin_edit_item();
+            }
             KeyCode::Char('r') => {
                 self.ui.detail_rating_input = true;
                 self.ui.detail_rating_val.clear();

@@ -20,7 +20,8 @@ pub fn save(
         Err(_) => (result.title.clone(), None),
     };
 
-    let dup = rt.block_on(async { db::queries::find_duplicate_movie(db, &title, year).await });
+    let dup =
+        rt.block_on(async { db::queries::find_duplicate_movie(db, &title, year, None).await });
     if let Ok(Some(_)) = dup {
         return Err(SaveError::Duplicate {
             title,

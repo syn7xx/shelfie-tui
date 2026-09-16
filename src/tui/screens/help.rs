@@ -33,6 +33,7 @@ pub fn render(f: &mut Frame, state: &mut crate::tui::state::UiState, theme: &The
             vec![
                 ("a", i18n::t(locale, Message::HelpActAdd).to_string()),
                 ("Tab", i18n::t(locale, Message::HelpActManual).to_string()),
+                ("e", i18n::t(locale, Message::HelpActEdit).to_string()),
                 ("d", i18n::t(locale, Message::HelpActDelete).to_string()),
                 ("s", i18n::t(locale, Message::HelpActStatus).to_string()),
                 ("r", i18n::t(locale, Message::HelpActRating).to_string()),

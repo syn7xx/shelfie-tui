@@ -8,15 +8,18 @@ pub async fn find_duplicate_book(
     pool: &SqlitePool,
     title: &str,
     author: Option<&str>,
+    exclude_id: Option<&str>,
 ) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar::<_, String>(
         "SELECT li.id FROM library_items li \
          JOIN book_details bd ON li.id = bd.item_id \
          WHERE li.item_type = 'book' AND li.title = ?1 \
-         AND (?2 IS NULL OR bd.author = ?2) LIMIT 1",
+         AND (?2 IS NULL OR bd.author = ?2) \
+         AND (?3 IS NULL OR li.id != ?3) LIMIT 1",
     )
     .bind(title)
     .bind(author)
+    .bind(exclude_id)
     .fetch_optional(pool)
     .await
 }
@@ -62,6 +65,46 @@ pub async fn create_book(
         .await?;
 
     get_item(pool, &id).await.map(|o| o.unwrap())
+}
+
+pub async fn update_book(
+    pool: &SqlitePool,
+    id: &str,
+    title: &str,
+    original_title: Option<&str>,
+    year: Option<i32>,
+    description: Option<&str>,
+    details: &BookDetails,
+) -> Result<(), sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    sqlx::query(
+        "UPDATE library_items SET title = ?2, original_title = ?3, year = ?4, description = ?5, \
+         updated_at = datetime('now') WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(title)
+    .bind(original_title)
+    .bind(year)
+    .bind(description)
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "UPDATE book_details SET author = ?2, pages = ?3, publisher = ?4, isbn = ?5, genres = ?6 \
+         WHERE item_id = ?1",
+    )
+    .bind(id)
+    .bind(&details.author)
+    .bind(details.pages)
+    .bind(&details.publisher)
+    .bind(&details.isbn)
+    .bind(&details.genres)
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(())
 }
 
 pub async fn get_book_details(

@@ -191,7 +191,6 @@ pub enum Message {
     FieldPlatform,
     FieldDeveloper,
     FieldPublisher,
-    FieldModes,
     FieldAuthor,
     FieldPages,
     FieldIsbn,
@@ -206,6 +205,13 @@ pub enum Message {
     FormErrNumber,
     FormErrCoverRead,
     FormErrCoverImage,
+    // Edit mode
+    EditItemTitle,
+    EditSaveRow,
+    EditManualHint,
+    EditCoverPresent,
+    HelpActEdit,
+    ToastUpdated,
 }
 
 /// Translate a message key into the active language.

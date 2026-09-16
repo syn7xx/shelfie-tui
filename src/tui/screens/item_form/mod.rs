@@ -12,16 +12,30 @@ use crate::tui::theme::Theme;
 
 /// Render the manual-entry (offline) form.
 pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
-    if state.manual_form.is_none() {
+    let Some(is_edit) = state
+        .manual_form
+        .as_ref()
+        .map(|f| f.context.item_id().is_some())
+    else {
         return;
-    }
+    };
+    let has_cover = state
+        .manual_form
+        .as_ref()
+        .map(|f| f.context.has_cover())
+        .unwrap_or(false);
     let locale = state.locale;
 
+    let title = if is_edit {
+        Message::EditItemTitle
+    } else {
+        Message::AddManualTitle
+    };
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
         .border_style(theme.border_style())
-        .title(i18n::t(locale, Message::AddManualTitle))
+        .title(i18n::t(locale, title))
         .title_style(theme.header_style());
     let inner = block.inner(area);
     f.render_widget(block, area);
@@ -45,6 +59,15 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
             let value = if active && form.editing && field.kind != FieldKind::Picker {
                 let c = form.cursor.min(field.value.len());
                 format!("{}|{}", &field.value[..c], &field.value[c..])
+            } else if has_cover
+                && field.label == Message::FieldCoverPath
+                && field.value.trim().is_empty()
+            {
+                format!(
+                    "{}  ·  {}",
+                    field.display(),
+                    i18n::t(locale, Message::EditCoverPresent)
+                )
             } else {
                 field.display().to_string()
             };
@@ -67,8 +90,13 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
         } else {
             Style::default().fg(theme.accent_for_tab(0))
         };
+        let save_label = if is_edit {
+            Message::EditSaveRow
+        } else {
+            Message::AddSaveRow
+        };
         rows.push(RListItem::new(Line::from(Span::styled(
-            format!("{}{}", save_marker, i18n::t(locale, Message::AddSaveRow)),
+            format!("{}{}", save_marker, i18n::t(locale, save_label)),
             save_style,
         ))));
 
@@ -91,6 +119,8 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
 
     let hint = if let Some(ref err) = state.add_error {
         format!("⚠ {}", err)
+    } else if is_edit {
+        i18n::t(locale, Message::EditManualHint).to_string()
     } else {
         i18n::t(locale, Message::AddManualHint).to_string()
     };
