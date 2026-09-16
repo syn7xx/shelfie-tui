@@ -93,13 +93,7 @@ impl AppState {
                 self.ui.screen = ActiveScreen::Settings;
             }
             KeyCode::Char('a') => {
-                self.ui.add_query.clear();
-                self.ui.add_cursor = 0;
-                self.ui.add_results.clear();
-                self.ui.add_selected = 0;
-                self.ui.add_scroll = 0;
-                self.ui.add_searching = false;
-                self.ui.add_searched = false;
+                self.ui.open_add_screen();
                 self.ui.screen = ActiveScreen::AddItem;
             }
             KeyCode::Char('d') => {

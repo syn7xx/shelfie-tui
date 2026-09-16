@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use ratatui::layout::Rect;
 
-use crate::i18n::Locale;
+use crate::i18n::{Locale, Message};
 
 /// Type-safe item category — replaces string literals "movie"/"cd"/"game"/"book".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +76,10 @@ pub struct UiState {
     pub add_searched: bool,
     pub add_pending: Option<AddResult>,
     pub add_error: Option<String>,
+    /// Add-screen mode (provider search vs manual/offline).
+    pub add_mode: AddMode,
+    /// Manual-entry form state, present while the manual mode is in use.
+    pub manual_form: Option<ManualForm>,
     // Detail view
     pub detail_id: String,
     pub detail_rating_input: bool,
@@ -115,6 +119,197 @@ pub struct AddResult {
     pub url: String,
     pub original_title: Option<String>,
     pub country: Option<String>,
+}
+
+/// Add-screen mode: provider search or offline manual entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AddMode {
+    #[default]
+    Search,
+    Manual,
+}
+
+/// Kind of a manual-entry form field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldKind {
+    Text,
+    Number,
+    Picker,
+}
+
+/// A single row in the manual-entry form.
+#[derive(Debug, Clone)]
+pub struct FormField {
+    pub label: Message,
+    pub kind: FieldKind,
+    pub options: &'static [&'static str],
+    pub value: String,
+    pub picker_index: usize,
+}
+
+impl FormField {
+    fn new(label: Message, kind: FieldKind) -> Self {
+        Self {
+            label,
+            kind,
+            options: &[],
+            value: String::new(),
+            picker_index: 0,
+        }
+    }
+
+    fn text(label: Message) -> Self {
+        Self::new(label, FieldKind::Text)
+    }
+
+    fn number(label: Message) -> Self {
+        Self::new(label, FieldKind::Number)
+    }
+
+    fn picker(label: Message, options: &'static [&'static str]) -> Self {
+        let mut field = Self::new(label, FieldKind::Picker);
+        field.options = options;
+        field
+    }
+
+    /// Value shown for this field (selected option for pickers).
+    pub fn display(&self) -> &str {
+        match self.kind {
+            FieldKind::Picker => self.options.get(self.picker_index).copied().unwrap_or(""),
+            _ => &self.value,
+        }
+    }
+}
+
+/// State of the manual-entry form (offline add mode).
+#[derive(Debug, Clone)]
+pub struct ManualForm {
+    pub item_type: ItemType,
+    pub fields: Vec<FormField>,
+    /// Active row index; `fields.len()` is the trailing "Save" row.
+    pub active: usize,
+    pub editing: bool,
+    pub cursor: usize,
+}
+
+impl ManualForm {
+    /// Build a form for `item_type`, pre-filling the title with `title`.
+    pub fn new(item_type: ItemType, title: String) -> Self {
+        let mut form = Self {
+            item_type,
+            fields: Vec::new(),
+            active: 0,
+            editing: false,
+            cursor: 0,
+        };
+        form.fields.push(FormField::text(Message::FieldTitle));
+        form.fields
+            .push(FormField::text(Message::FieldOriginalTitle));
+        form.fields.push(FormField::number(Message::FieldYear));
+        match item_type {
+            ItemType::Movie => {
+                form.fields
+                    .push(FormField::picker(Message::FieldEdition, &EDITIONS));
+                form.fields.push(FormField::number(Message::FieldRuntime));
+                form.fields.push(FormField::text(Message::FieldDirector));
+                form.fields.push(FormField::text(Message::FieldCountries));
+                form.fields.push(FormField::text(Message::FieldGenres));
+            }
+            ItemType::Game => {
+                form.fields
+                    .push(FormField::picker(Message::FieldPlatform, &PLATFORMS));
+                form.fields.push(FormField::text(Message::FieldDeveloper));
+                form.fields.push(FormField::text(Message::FieldPublisher));
+                form.fields.push(FormField::text(Message::FieldGenres));
+                form.fields.push(FormField::text(Message::FieldModes));
+            }
+            ItemType::Book => {
+                form.fields.push(FormField::text(Message::FieldAuthor));
+                form.fields.push(FormField::number(Message::FieldPages));
+                form.fields.push(FormField::text(Message::FieldPublisher));
+                form.fields.push(FormField::text(Message::FieldIsbn));
+                form.fields.push(FormField::text(Message::FieldGenres));
+            }
+            ItemType::Cd => {
+                form.fields.push(FormField::text(Message::FieldArtist));
+                form.fields.push(FormField::text(Message::FieldAlbumType));
+                form.fields.push(FormField::text(Message::FieldLabel));
+                form.fields
+                    .push(FormField::text(Message::FieldCatalogNumber));
+                form.fields.push(FormField::text(Message::FieldFormat));
+                form.fields.push(FormField::number(Message::FieldDiscCount));
+                form.fields.push(FormField::text(Message::FieldGenres));
+            }
+        }
+        form.fields.push(FormField::text(Message::FieldDescription));
+        form.fields.push(FormField::text(Message::FieldCoverPath));
+        if let Some(i) = form.field_index(Message::FieldTitle) {
+            form.fields[i].value = title;
+        }
+        form
+    }
+
+    pub fn field_index(&self, label: Message) -> Option<usize> {
+        self.fields.iter().position(|f| f.label == label)
+    }
+
+    /// Raw text value of a field (empty for pickers).
+    pub fn text(&self, label: Message) -> &str {
+        self.field_index(label)
+            .map(|i| self.fields[i].value.as_str())
+            .unwrap_or("")
+    }
+
+    pub fn set_value(&mut self, label: Message, value: &str) {
+        if let Some(i) = self.field_index(label) {
+            self.fields[i].value = value.to_string();
+        }
+    }
+
+    /// Currently selected option of a picker field.
+    pub fn picker_value(&self, label: Message) -> Option<&str> {
+        let i = self.field_index(label)?;
+        self.fields[i]
+            .options
+            .get(self.fields[i].picker_index)
+            .copied()
+    }
+
+    /// Navigable rows including the trailing "Save" row.
+    pub fn row_count(&self) -> usize {
+        self.fields.len() + 1
+    }
+
+    pub fn is_save_row(&self) -> bool {
+        self.active >= self.fields.len()
+    }
+
+    pub fn move_up(&mut self) {
+        self.editing = false;
+        if self.active == 0 {
+            self.active = self.fields.len();
+        } else {
+            self.active -= 1;
+        }
+    }
+
+    pub fn move_down(&mut self) {
+        self.editing = false;
+        if self.active >= self.fields.len() {
+            self.active = 0;
+        } else {
+            self.active += 1;
+        }
+    }
+
+    /// Advance the active picker to its next option (no-op on text fields).
+    pub fn cycle_picker(&mut self) {
+        if let Some(field) = self.fields.get_mut(self.active) {
+            if field.kind == FieldKind::Picker && !field.options.is_empty() {
+                field.picker_index = (field.picker_index + 1) % field.options.len();
+            }
+        }
+    }
 }
 
 pub struct DetailData {
@@ -183,6 +378,8 @@ impl Default for UiState {
             add_searched: false,
             add_pending: None,
             add_error: None,
+            add_mode: AddMode::default(),
+            manual_form: None,
             detail_id: String::new(),
             detail_rating_input: false,
             detail_rating_val: String::new(),
@@ -199,6 +396,57 @@ impl Default for UiState {
             backup_edit_val: String::new(),
             backup_dialog_open: false,
             backup_dialog_selected: 1,
+        }
+    }
+}
+
+impl UiState {
+    /// Open the add screen in search mode, clearing any previous add state.
+    pub fn open_add_screen(&mut self) {
+        self.add_query.clear();
+        self.add_cursor = 0;
+        self.add_results.clear();
+        self.add_selected = 0;
+        self.add_scroll = 0;
+        self.add_searching = false;
+        self.add_searched = false;
+        self.add_pending = None;
+        self.add_error = None;
+        self.add_mode = AddMode::Search;
+        self.manual_form = None;
+    }
+
+    /// Enter manual (offline) mode, building the form if needed and pre-filling
+    /// the title from the current query.
+    pub fn enter_add_manual(&mut self) {
+        self.add_mode = AddMode::Manual;
+        let item_type = ITEM_TYPES[self.active_tab];
+        if self.manual_form.as_ref().map(|f| f.item_type) != Some(item_type) {
+            self.manual_form = Some(ManualForm::new(item_type, self.add_query.clone()));
+        }
+        if !self.add_query.is_empty() {
+            let query = self.add_query.clone();
+            if let Some(form) = self.manual_form.as_mut() {
+                form.set_value(Message::FieldTitle, &query);
+            }
+        }
+    }
+
+    /// Toggle between search and offline/manual mode.
+    pub fn toggle_add_mode(&mut self) {
+        match self.add_mode {
+            AddMode::Search => self.enter_add_manual(),
+            AddMode::Manual => self.add_mode = AddMode::Search,
+        }
+    }
+
+    /// Move focus to a form row (clamped to included rows).
+    pub fn focus_form_field(&mut self, idx: usize) {
+        if let Some(form) = self.manual_form.as_mut() {
+            if idx < form.row_count() {
+                form.active = idx;
+                form.editing = false;
+            }
         }
     }
 }
@@ -221,6 +469,8 @@ pub enum ClickTarget {
     AddResult(usize),
     /// Select picker option at index (edition/platform)
     PickerOption(usize),
+    /// Focus a manual-entry form row (last index is the "Save" row)
+    FormField(usize),
     /// Close current screen (back)
     Close,
     /// Confirm delete (y)

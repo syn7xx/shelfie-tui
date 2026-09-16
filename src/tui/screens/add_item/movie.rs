@@ -68,12 +68,21 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
     }
 
     // Hint
+    let tab_hint = i18n::t(state.locale, Message::AddModeHint);
     let hint = if let Some(ref err) = state.add_error {
         format!("⚠ {}", err)
     } else if state.add_results.is_empty() {
-        i18n::t(state.locale, Message::AddSearchHint).to_string()
+        format!(
+            "{}  •  {}",
+            i18n::t(state.locale, Message::AddSearchHint),
+            tab_hint
+        )
     } else {
-        i18n::t(state.locale, Message::AddSelectHint).to_string()
+        format!(
+            "{}  •  {}",
+            i18n::t(state.locale, Message::AddSelectHint),
+            tab_hint
+        )
     };
     f.render_widget(
         Paragraph::new(hint).style(if state.add_error.is_some() {

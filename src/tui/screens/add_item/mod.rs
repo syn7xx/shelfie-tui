@@ -3,11 +3,17 @@ mod cd;
 mod movie;
 
 use crate::i18n::{self, Message};
-use crate::tui::state::{TAB_BOOK, TAB_CD, TAB_GAME, TAB_MOVIE, UiState};
+use crate::tui::state::{AddMode, TAB_BOOK, TAB_CD, TAB_GAME, TAB_MOVIE, UiState};
 use crate::tui::theme::Theme;
 use ratatui::{Frame, layout::Rect};
 
 pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
+    // Offline / manual entry mode
+    if state.add_mode == AddMode::Manual {
+        super::item_form::render(f, state, theme, area);
+        return;
+    }
+
     // Edition / platform picker
     if state.add_pending.is_some() {
         if state.active_tab == TAB_GAME {

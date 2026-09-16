@@ -1,6 +1,7 @@
 pub mod books;
 pub mod cds;
 pub mod games;
+pub mod manual;
 pub mod movies;
 
 use crate::db;

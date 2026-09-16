@@ -3,13 +3,20 @@ use crossterm::event::KeyCode;
 use crate::i18n::{self, Message};
 use crate::items::{self, SaveError};
 use crate::tui::state::{
-    ActiveScreen, ClickTarget, EDITIONS, ITEM_TYPES, ItemType, NotificationLevel, PLATFORMS,
+    ActiveScreen, AddMode, ClickTarget, EDITIONS, ITEM_TYPES, ItemType, NotificationLevel,
+    PLATFORMS,
 };
 
 use super::AppState;
 
 impl AppState {
     pub(super) fn input_add_mouse(&mut self, target: Option<ClickTarget>) {
+        // Manual / offline mode
+        if self.ui.add_mode == AddMode::Manual {
+            self.input_form_mouse(target);
+            return;
+        }
+
         // Edition / platform picker mode
         if self.ui.add_pending.is_some() {
             let max = match ITEM_TYPES[self.ui.active_tab] {
@@ -44,6 +51,12 @@ impl AppState {
         }
     }
     pub(super) fn input_add(&mut self, code: KeyCode) {
+        // Manual / offline mode
+        if self.ui.add_mode == AddMode::Manual {
+            self.input_manual_form(code);
+            return;
+        }
+
         // Edition / platform picker mode
         if self.ui.add_pending.is_some() {
             let max = match ITEM_TYPES[self.ui.active_tab] {
@@ -99,6 +112,7 @@ impl AppState {
         }
 
         match code {
+            KeyCode::Tab => self.ui.enter_add_manual(),
             KeyCode::Esc => {
                 self.ui.add_error = None;
                 self.ui.screen = ActiveScreen::Library;
@@ -227,7 +241,7 @@ impl AppState {
     }
 
     /// Build and show the localized duplicate-item warning.
-    fn notify_duplicate(&mut self, title: String, platform: Option<String>) {
+    pub(super) fn notify_duplicate(&mut self, title: String, platform: Option<String>) {
         let msg = match platform {
             Some(p) => i18n::fmt2(self.config.language, Message::DupWithPlatform, &title, &p),
             None => i18n::fmt(self.config.language, Message::DupItem, &title),

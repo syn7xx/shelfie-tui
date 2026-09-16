@@ -1,5 +1,6 @@
 mod input_add;
 mod input_detail;
+mod input_form;
 mod input_library;
 mod input_settings;
 
