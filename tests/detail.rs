@@ -36,6 +36,7 @@ fn test_detail_movie_basic() {
     assert!(text.contains("Информация"), "info section header");
     assert!(text.contains("Кристофер Нолан"), "director");
     assert!(text.contains("148 мин"), "runtime");
+    assert!(text.contains("e:ред."), "edit hint");
     assert!(text.contains("s:статус"), "status hint");
     assert!(text.contains("r:рейтинг"), "rating hint");
     assert!(text.contains("d:удалить"), "delete hint");
@@ -310,6 +311,7 @@ fn test_detail_cd_no_status_hint_in_footer() {
         )
     });
     assert!(!text.contains("s:статус"), "CD footer has no status hint");
+    assert!(text.contains("e:ред."), "CD has edit hint");
     assert!(text.contains("r:рейтинг"), "CD has rating hint");
     assert!(text.contains("d:удалить"), "CD has delete hint");
 }
@@ -423,6 +425,7 @@ fn test_detail_book_basic() {
     assert!(text.contains("Страниц: 480"), "page count");
     assert!(text.contains("Жанры"), "genres label");
     assert!(text.contains("satire"), "genres value");
+    assert!(text.contains("e:ред."), "edit hint");
     assert!(text.contains("s:статус"), "status hint");
     assert!(text.contains("r:рейтинг"), "rating hint");
     assert!(text.contains("d:удалить"), "delete hint");
@@ -450,4 +453,51 @@ fn test_detail_book_minimal() {
     assert!(text.contains("план"), "status label");
     assert!(!text.contains("Издательство"), "no publisher when missing");
     assert!(!text.contains("ISBN"), "no ISBN when missing");
+}
+
+#[test]
+fn test_detail_game_footer_shows_edit_hint() {
+    let detail = DetailData {
+        title: "The Witcher 3".into(),
+        year: Some(2015),
+        status: "in_progress".into(),
+        rating: Some(10),
+        description: None,
+        runtime: None,
+        countries: String::new(),
+        genres: String::new(),
+        director: None,
+        edition: None,
+        item_type: ItemType::Game,
+        cd_artist: None,
+        cd_album_type: None,
+        cd_label: None,
+        cd_format: None,
+        cd_genres: None,
+        game_platform: Some("PC".into()),
+        game_developer: Some("CD Projekt Red".into()),
+        game_publisher: Some("CD Projekt".into()),
+        book_author: None,
+        book_publisher: None,
+        book_isbn: None,
+        book_pages: None,
+        book_genres: None,
+        has_cover: false,
+    };
+    let mut state = UiState::default();
+    let theme = common::make_theme();
+    let text = common::draw(|f| {
+        detail::render(
+            f,
+            &mut state,
+            Some(&detail),
+            &theme,
+            f.area(),
+            &mut None,
+            &mut None,
+        )
+    });
+    assert!(text.contains("🎮"), "game emoji");
+    assert!(text.contains("e:ред."), "edit hint");
+    assert!(text.contains("s:статус"), "status hint");
 }
