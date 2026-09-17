@@ -2,9 +2,10 @@ mod common;
 
 use std::str::FromStr;
 
-use shelfie_tui::i18n::{self, Locale};
+use shelfie_tui::i18n::{self, Locale, Message};
 use shelfie_tui::tui::{
-    state::{self, ActiveScreen, ItemType, UiState},
+    file_picker::EntryKind,
+    state::{self, ActiveScreen, FieldKind, FilePicker, ItemType, ManualForm, UiState},
     theme::ThemeName,
 };
 
@@ -240,4 +241,189 @@ fn test_is_detailed_book() {
     assert!(ItemType::Movie.is_detailed(), "movies should be detailed");
     assert!(ItemType::Cd.is_detailed(), "CDs should be detailed");
     assert!(ItemType::Game.is_detailed(), "games should be detailed");
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ManualForm — editor state
+// ═══════════════════════════════════════════════════════════════════
+
+#[test]
+fn test_new_form_is_clean_and_has_multiline_description() {
+    let form = ManualForm::new(ItemType::Movie, String::new());
+    assert!(!form.dirty);
+    assert!(form.error_field.is_none());
+    let desc = form.field_index(Message::FieldDescription).unwrap();
+    assert_eq!(form.fields[desc].kind, FieldKind::Description);
+    assert!(form.fields[desc].is_multiline());
+}
+
+#[test]
+fn test_editing_marks_dirty_and_clears_error() {
+    let mut form = ManualForm::new(ItemType::Movie, String::new());
+    let title = form.field_index(Message::FieldTitle).unwrap();
+    form.active = title;
+    form.set_error_field(title);
+    form.begin_edit();
+    form.insert_char('X');
+    assert_eq!(form.text(Message::FieldTitle), "X");
+    assert!(form.dirty);
+    assert!(form.error_field.is_none());
+}
+
+#[test]
+fn test_backspace_and_movement_on_unicode() {
+    let mut form = ManualForm::new(ItemType::Movie, "аб".into());
+    let title = form.field_index(Message::FieldTitle).unwrap();
+    form.active = title;
+    form.begin_edit();
+    assert_eq!(form.cursor, 4);
+    form.backspace();
+    assert_eq!(form.text(Message::FieldTitle), "а");
+    form.cursor_home();
+    assert_eq!(form.cursor, 0);
+    form.cursor_right();
+    assert_eq!(form.cursor, 2);
+}
+
+#[test]
+fn test_newline_in_multiline_description() {
+    let mut form = ManualForm::new(ItemType::Movie, String::new());
+    let desc = form.field_index(Message::FieldDescription).unwrap();
+    form.active = desc;
+    form.begin_edit();
+    form.insert_newline();
+    form.insert_char('a');
+    assert_eq!(form.text(Message::FieldDescription), "\na");
+}
+
+#[test]
+fn test_picker_cycle_marks_dirty_and_wraps() {
+    let mut form = ManualForm::new(ItemType::Movie, String::new());
+    let edition = form.field_index(Message::FieldEdition).unwrap();
+    form.active = edition;
+    form.cycle_picker_back();
+    assert_eq!(form.picker_value(Message::FieldEdition), Some("4K UHD"));
+    assert!(form.dirty);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ManualForm / FilePicker editor tests
+// ═══════════════════════════════════════════════════════════════════
+
+fn touch(dir: &std::path::Path, name: &str) {
+    std::fs::write(dir.join(name), b"x").unwrap();
+}
+
+#[test]
+fn test_cover_field_uses_cover_path_kind() {
+    let form = ManualForm::new(ItemType::Movie, String::new());
+    let cover = form.field_index(Message::FieldCoverPath).unwrap();
+    assert_eq!(form.fields[cover].kind, FieldKind::CoverPath);
+    let title = form.field_index(Message::FieldTitle).unwrap();
+    assert_eq!(form.fields[title].kind, FieldKind::Text);
+}
+
+#[test]
+fn test_picker_move_wraps_and_scrolls() {
+    let tmp = tempfile::tempdir().unwrap();
+    for i in 0..5 {
+        touch(&tmp.path().to_path_buf(), &format!("f{i}.png"));
+    }
+    let mut picker = FilePicker::open(tmp.path().to_path_buf());
+    // `..` plus 5 files.
+    assert_eq!(picker.entries.len(), 6);
+
+    picker.move_by(1, 3);
+    assert_eq!(picker.selected, 1);
+    picker.move_by(4, 3);
+    assert_eq!(picker.selected, 5);
+    assert_eq!(picker.scroll, 3);
+    picker.move_by(1, 3);
+    assert_eq!(picker.selected, 0);
+    assert_eq!(picker.scroll, 0);
+    picker.move_by(-1, 3);
+    assert_eq!(picker.selected, 5);
+}
+
+#[test]
+fn test_picker_enters_directory_and_goes_up() {
+    let tmp = tempfile::tempdir().unwrap();
+    let sub = tmp.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    touch(&sub, "cover.png");
+
+    let mut picker = FilePicker::open(tmp.path().to_path_buf());
+    let dir_index = picker
+        .entries
+        .iter()
+        .position(|e| e.kind == EntryKind::Dir)
+        .unwrap();
+    picker.selected = dir_index;
+    assert!(picker.enter_selected_dir());
+    assert_eq!(picker.dir, sub);
+    assert!(picker.entries.iter().any(|e| e.name == "cover.png"));
+
+    assert!(picker.go_up());
+    assert_eq!(picker.dir, tmp.path());
+}
+
+#[test]
+fn test_picker_selected_file_only_for_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    touch(&tmp.path().to_path_buf(), "cover.png");
+    let mut picker = FilePicker::open(tmp.path().to_path_buf());
+    // First row is `..`, not a file.
+    assert!(picker.selected_file().is_none());
+    let file_index = picker
+        .entries
+        .iter()
+        .position(|e| e.kind == EntryKind::File)
+        .unwrap();
+    picker.selected = file_index;
+    assert!(picker.selected_file().is_some());
+    assert!(picker.preview_target().is_some());
+    assert!(!picker.enter_selected_dir());
+}
+
+#[test]
+fn test_picker_toggle_hidden_reloads() {
+    let tmp = tempfile::tempdir().unwrap();
+    touch(&tmp.path().to_path_buf(), ".secret.png");
+    touch(&tmp.path().to_path_buf(), "open.png");
+    let mut picker = FilePicker::open(tmp.path().to_path_buf());
+    assert!(!picker.entries.iter().any(|e| e.name == ".secret.png"));
+    picker.toggle_hidden();
+    assert!(picker.show_hidden);
+    assert!(picker.entries.iter().any(|e| e.name == ".secret.png"));
+}
+
+#[test]
+fn test_picker_reports_unreadable_directory() {
+    let tmp = tempfile::tempdir().unwrap();
+    let missing = tmp.path().join("nope");
+    let picker = FilePicker::open(missing);
+    assert!(picker.entries.is_empty());
+    assert!(picker.error.is_some());
+}
+
+#[test]
+fn test_picker_preview_is_opt_in_and_reset_on_navigation() {
+    let tmp = tempfile::tempdir().unwrap();
+    touch(&tmp.path().to_path_buf(), "a.png");
+    touch(&tmp.path().to_path_buf(), "b.png");
+    let mut picker = FilePicker::open(tmp.path().to_path_buf());
+
+    assert!(!picker.show_preview, "preview starts off");
+    picker.toggle_preview();
+    assert!(picker.show_preview);
+
+    picker.move_by(1, 3);
+    assert!(
+        !picker.show_preview,
+        "navigation clears the preview request"
+    );
+
+    picker.toggle_preview();
+    picker.toggle_hidden();
+    assert!(!picker.show_preview, "hidden toggle clears the preview");
 }

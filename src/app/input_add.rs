@@ -10,7 +10,7 @@ use crate::tui::state::{
 use super::AppState;
 
 impl AppState {
-    pub(super) fn input_add_mouse(&mut self, target: Option<ClickTarget>) {
+    pub fn input_add_mouse(&mut self, target: Option<ClickTarget>) {
         // Manual / offline mode
         if self.ui.add_mode == AddMode::Manual {
             self.input_form_mouse(target);
@@ -50,7 +50,7 @@ impl AppState {
             _ => {}
         }
     }
-    pub(super) fn input_add(&mut self, code: KeyCode) {
+    pub fn input_add(&mut self, code: KeyCode) {
         // Manual / offline mode
         if self.ui.add_mode == AddMode::Manual {
             self.input_manual_form(code);

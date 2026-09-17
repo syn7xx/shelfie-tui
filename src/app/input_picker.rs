@@ -18,7 +18,7 @@ enum PickerAction {
 
 impl AppState {
     /// Open the cover browser in the configured (or home) directory.
-    pub(super) fn open_cover_picker(&mut self) {
+    pub fn open_cover_picker(&mut self) {
         let start = file_picker::resolve_start_dir(&self.config.cover_dir, file_picker::home_dir());
         self.ui.file_picker = Some(FilePicker::open(start));
     }
@@ -31,7 +31,7 @@ impl AppState {
     }
 
     /// Handle a key while the cover browser is open.
-    pub(super) fn input_cover_picker(&mut self, code: KeyCode) {
+    pub fn input_cover_picker(&mut self, code: KeyCode) {
         let rows = self.visible_rows.max(1);
         let action = {
             let Some(picker) = self.ui.file_picker.as_mut() else {
@@ -80,7 +80,7 @@ impl AppState {
     }
 
     /// Handle a click while the cover browser is open.
-    pub(super) fn input_cover_picker_mouse(&mut self, target: Option<ClickTarget>) {
+    pub fn input_cover_picker_mouse(&mut self, target: Option<ClickTarget>) {
         let Some(ClickTarget::FilePickerRow(idx)) = target else {
             return;
         };
@@ -130,7 +130,7 @@ impl AppState {
 
     /// Decode the preview only when the user explicitly requested it for the
     /// highlighted file; otherwise drop any existing preview.
-    pub(super) fn sync_picker_preview(&mut self) {
+    pub fn sync_picker_preview(&mut self) {
         let target = self.ui.file_picker.as_ref().and_then(|p| {
             if p.show_preview {
                 p.preview_target()

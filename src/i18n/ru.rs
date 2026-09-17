@@ -120,11 +120,9 @@ pub(super) fn ru(key: Message) -> &'static str {
         Message::DupItem => "«{}» уже есть в библиотеке",
         Message::DupWithPlatform => "«{}» на {} уже есть в библиотеке",
         Message::AddModeHint => "Tab: поиск/оффлайн",
-        Message::AddManualTitle => " ✎ Добавить вручную (Tab: поиск) ",
-        Message::AddManualHint => {
-            " ↑↓: поле  Enter: изменить/выбрать  выберите «Сохранить» — записать  Esc: назад"
-        }
-        Message::AddSaveRow => "💾 Сохранить",
+        Message::AddManualTitle => " ✎ Добавить вручную (Esc: поиск) ",
+        Message::AddManualHint => " ↑↓/Tab: поле  Enter: изменить  Esc: назад",
+        Message::AddSaveRow => "Сохранить",
         Message::FieldTitle => "Название",
         Message::FieldOriginalTitle => "Ориг. название",
         Message::FieldYear => "Год",
@@ -152,11 +150,12 @@ pub(super) fn ru(key: Message) -> &'static str {
         Message::FormErrCoverRead => "Не удалось прочитать обложку: {}",
         Message::FormErrCoverImage => "Файл не является изображением: {}",
         Message::EditItemTitle => " ✎ Редактирование (Esc: отмена) ",
-        Message::EditSaveRow => "💾 Сохранить изменения",
-        Message::EditManualHint => {
-            " ↑↓: поле  Enter: изменить/выбрать  выберите «Сохранить» — записать  Esc: назад"
-        }
+        Message::EditSaveRow => "Сохранить изменения",
+        Message::EditManualHint => " ↑↓/Tab: поле  Enter: изменить  Esc: назад",
         Message::EditCoverPresent => "текущая обложка есть — оставьте пустым, чтобы сохранить",
+        Message::ConfirmDiscard => "Изменения не сохранены. Выйти без сохранения?  y: да  n: нет",
+        Message::CoverBrowse => "[ Обзор... ]",
+        Message::FormScrollHint => "▲▼",
         Message::HelpActEdit => "редактировать",
         Message::ToastUpdated => "«{}» обновлено",
         Message::PickerTitle => " Выбор обложки ",

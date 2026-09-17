@@ -120,11 +120,9 @@ pub(super) fn en(key: Message) -> &'static str {
         Message::DupItem => "\"{}\" already in library",
         Message::DupWithPlatform => "\"{}\" on {} already in library",
         Message::AddModeHint => "Tab: search/offline",
-        Message::AddManualTitle => " ✎ Add manually (Tab: search) ",
-        Message::AddManualHint => {
-            " ↑↓: field  Enter: edit/select  choose \"Save\" to store  Esc: back"
-        }
-        Message::AddSaveRow => "💾 Save",
+        Message::AddManualTitle => " ✎ Add manually (Esc: search) ",
+        Message::AddManualHint => " ↑↓/Tab: field  Enter: edit  Esc: back",
+        Message::AddSaveRow => "Save",
         Message::FieldTitle => "Title",
         Message::FieldOriginalTitle => "Original title",
         Message::FieldYear => "Year",
@@ -152,11 +150,12 @@ pub(super) fn en(key: Message) -> &'static str {
         Message::FormErrCoverRead => "Failed to read cover: {}",
         Message::FormErrCoverImage => "File is not an image: {}",
         Message::EditItemTitle => " ✎ Edit item (Esc: cancel) ",
-        Message::EditSaveRow => "💾 Save changes",
-        Message::EditManualHint => {
-            " ↑↓: field  Enter: edit/select  choose \"Save\" to store  Esc: back"
-        }
+        Message::EditSaveRow => "Save changes",
+        Message::EditManualHint => " ↑↓/Tab: field  Enter: edit  Esc: back",
         Message::EditCoverPresent => "current cover present — leave empty to keep",
+        Message::ConfirmDiscard => "Unsaved changes. Exit without saving?  y: yes  n: no",
+        Message::CoverBrowse => "[ Browse... ]",
+        Message::FormScrollHint => "▲▼",
         Message::HelpActEdit => "edit",
         Message::ToastUpdated => "\"{}\" updated",
         Message::PickerTitle => " Choose cover ",

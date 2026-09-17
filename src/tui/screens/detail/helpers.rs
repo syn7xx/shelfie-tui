@@ -8,32 +8,9 @@ use crate::i18n;
 use crate::tui::state::{DetailData, UiState};
 use crate::tui::theme::Theme;
 
-/// Simple word-wrap by width in chars.
+/// Simple word-wrap by width in chars (see [`crate::tui::text::wrap`]).
 pub fn wrap_text(text: &str, width: usize) -> Vec<String> {
-    if width == 0 {
-        return vec![text.to_string()];
-    }
-    let mut lines = Vec::new();
-    let mut current = String::new();
-    for word in text.split_whitespace() {
-        let word_chars = word.chars().count();
-        if current.is_empty() {
-            current = word.to_string();
-        } else if current.chars().count() + 1 + word_chars <= width {
-            current.push(' ');
-            current.push_str(word);
-        } else {
-            lines.push(current.clone());
-            current = word.to_string();
-        }
-    }
-    if !current.is_empty() {
-        lines.push(current);
-    }
-    if lines.is_empty() {
-        lines.push(String::new());
-    }
-    lines
+    crate::tui::text::wrap(text, width)
 }
 
 /// Bold title line.

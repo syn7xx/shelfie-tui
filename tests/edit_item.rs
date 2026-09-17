@@ -902,3 +902,117 @@ fn test_update_manual_rejects_collision_with_another_record() {
     assert_eq!(got.title, "Матрица", "record untouched");
     let _ = first;
 }
+
+// ── Form UX: description block, footer action, cover note, scrolling ──
+
+use ratatui::{Terminal, backend::TestBackend};
+
+fn draw_sized<F>(w: u16, h: u16, render: F) -> String
+where
+    F: FnOnce(&mut ratatui::Frame),
+{
+    let backend = TestBackend::new(w, h);
+    let mut terminal = Terminal::new(backend).unwrap();
+    terminal.draw(render).unwrap();
+    common::buffer_to_text(terminal.backend().buffer(), w, h)
+}
+
+#[test]
+fn test_description_renders_as_wrapped_block() {
+    let mut state = edit_state(ItemType::Movie, FormContext::Create);
+    let long = "Слово ".repeat(60);
+    state
+        .manual_form
+        .as_mut()
+        .unwrap()
+        .set_value(Message::FieldDescription, &long);
+    let theme = common::make_theme();
+    let text = common::draw(|f| item_form::render(f, &mut state, &theme, f.area()));
+    assert!(text.contains("Описание"), "description label");
+    let block_rows = text.lines().filter(|l| l.contains("Слово")).count();
+    assert!(block_rows >= 3, "description wraps into a multi-row block");
+}
+
+#[test]
+fn test_footer_shows_save_action_and_hints() {
+    let mut state = edit_state(ItemType::Movie, FormContext::Create);
+    let theme = common::make_theme();
+    let text = common::draw(|f| item_form::render(f, &mut state, &theme, f.area()));
+    assert!(text.contains("Сохранить"), "save action");
+    assert!(text.contains("F2"), "save shortcut hint");
+    assert!(text.contains("Shift+S"), "secondary save shortcut shown");
+    assert!(text.contains("поле"), "navigation hint");
+    assert!(!text.contains('💾'), "no emoji in the action bar");
+}
+
+#[test]
+fn test_picker_and_cover_affordances() {
+    let mut state = edit_state(ItemType::Movie, FormContext::Create);
+    let theme = common::make_theme();
+    let text = common::draw(|f| item_form::render(f, &mut state, &theme, f.area()));
+    assert!(text.contains("[ <"), "picker shows switch affordance");
+    assert!(text.contains("Обзор"), "cover row shows a browse action");
+}
+
+#[test]
+fn test_cover_note_is_separate_from_field_value() {
+    let ctx = FormContext::Edit {
+        item_id: "movie-1".into(),
+        has_cover: true,
+    };
+    let mut state = edit_state(ItemType::Movie, ctx);
+    let theme = common::make_theme();
+    let text = common::draw(|f| item_form::render(f, &mut state, &theme, f.area()));
+    let label_line = text
+        .lines()
+        .find(|l| l.contains("Путь к обложке"))
+        .expect("cover field shown");
+    assert!(
+        !label_line.contains("текущая обложка"),
+        "note is not mixed into the field value"
+    );
+    assert!(
+        text.contains("текущая обложка"),
+        "note shown as its own line"
+    );
+}
+
+#[test]
+fn test_long_single_line_scrolls_to_keep_caret_visible() {
+    let mut state = edit_state(ItemType::Movie, FormContext::Create);
+    {
+        let form = state.manual_form.as_mut().unwrap();
+        form.set_value(Message::FieldTitle, &"x".repeat(300));
+        let title = form.field_index(Message::FieldTitle).unwrap();
+        form.active = title;
+        form.begin_edit();
+    }
+    let theme = common::make_theme();
+    let _ = common::draw(|f| item_form::render(f, &mut state, &theme, f.area()));
+    assert!(
+        state.manual_form.as_ref().unwrap().scroll_col > 0,
+        "horizontal window follows the caret"
+    );
+}
+
+#[test]
+fn test_body_scrolls_to_keep_active_field_visible() {
+    let mut state = edit_state(ItemType::Movie, FormContext::Create);
+    let cover = state
+        .manual_form
+        .as_ref()
+        .unwrap()
+        .field_index(Message::FieldCoverPath)
+        .unwrap();
+    state.manual_form.as_mut().unwrap().active = cover;
+    let theme = common::make_theme();
+    let text = draw_sized(60, 10, |f| {
+        item_form::render(f, &mut state, &theme, f.area())
+    });
+    assert!(
+        text.contains("Путь к обложке"),
+        "active field scrolled into view"
+    );
+    assert!(text.contains("Сохранить"), "save action stays pinned");
+    assert!(text.contains("▲▼"), "hidden-fields indicator shown");
+}

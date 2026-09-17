@@ -38,7 +38,7 @@ impl AppState {
         }
     }
 
-    pub(super) fn input_detail(&mut self, code: KeyCode) {
+    pub fn input_detail(&mut self, code: KeyCode) {
         if self.ui.detail_delete_confirm {
             match code {
                 KeyCode::Char('y') | KeyCode::Char('Y') => {

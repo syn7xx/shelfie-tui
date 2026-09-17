@@ -210,6 +210,9 @@ pub enum Message {
     EditSaveRow,
     EditManualHint,
     EditCoverPresent,
+    ConfirmDiscard,
+    CoverBrowse,
+    FormScrollHint,
     HelpActEdit,
     ToastUpdated,
     // Cover file browser

@@ -140,6 +140,8 @@ pub enum AddMode {
 pub enum FieldKind {
     Text,
     Number,
+    /// Multi-line text edited with soft wrap and internal scrolling.
+    Description,
     Picker,
     /// Read-only path filled by the cover file browser, never typed.
     CoverPath,
@@ -182,6 +184,15 @@ impl FormField {
 
     fn cover_path(label: Message) -> Self {
         Self::new(label, FieldKind::CoverPath)
+    }
+
+    fn description(label: Message) -> Self {
+        Self::new(label, FieldKind::Description)
+    }
+
+    /// Whether the field is edited as a multi-line block.
+    pub fn is_multiline(&self) -> bool {
+        self.kind == FieldKind::Description
     }
 
     /// Value shown for this field (selected option for pickers).
@@ -230,6 +241,16 @@ pub struct ManualForm {
     pub active: usize,
     pub editing: bool,
     pub cursor: usize,
+    /// Top visible wrapped row while editing a multi-line field.
+    pub scroll_row: u16,
+    /// Horizontal window offset while editing a single-line field.
+    pub scroll_col: u16,
+    /// Whether the form has unsaved user changes.
+    pub dirty: bool,
+    /// Index of the field that failed validation, if any.
+    pub error_field: Option<usize>,
+    /// Whether the user is being asked to confirm discarding changes.
+    pub confirm_cancel: bool,
     /// Whether saving creates a new entry or updates an existing one.
     pub context: FormContext,
 }
@@ -243,6 +264,11 @@ impl ManualForm {
             active: 0,
             editing: false,
             cursor: 0,
+            scroll_row: 0,
+            scroll_col: 0,
+            dirty: false,
+            error_field: None,
+            confirm_cancel: false,
             context: FormContext::Create,
         };
         form.fields.push(FormField::text(Message::FieldTitle));
@@ -282,7 +308,8 @@ impl ManualForm {
                 form.fields.push(FormField::text(Message::FieldGenres));
             }
         }
-        form.fields.push(FormField::text(Message::FieldDescription));
+        form.fields
+            .push(FormField::description(Message::FieldDescription));
         form.fields
             .push(FormField::cover_path(Message::FieldCoverPath));
         if let Some(i) = form.field_index(Message::FieldTitle) {
@@ -360,8 +387,145 @@ impl ManualForm {
         if let Some(field) = self.fields.get_mut(self.active) {
             if field.kind == FieldKind::Picker && !field.options.is_empty() {
                 field.picker_index = (field.picker_index + 1) % field.options.len();
+                self.dirty = true;
             }
         }
+    }
+
+    /// Move the active picker to its previous option (no-op on text fields).
+    pub fn cycle_picker_back(&mut self) {
+        if let Some(field) = self.fields.get_mut(self.active) {
+            if field.kind == FieldKind::Picker && !field.options.is_empty() {
+                field.picker_index =
+                    (field.picker_index + field.options.len() - 1) % field.options.len();
+                self.dirty = true;
+            }
+        }
+    }
+
+    /// Enter text-editing mode for the active field with the caret at the end.
+    pub fn begin_edit(&mut self) {
+        if self.active < self.fields.len() {
+            self.editing = true;
+            self.cursor = self.fields[self.active].value.len();
+            self.scroll_row = 0;
+            self.scroll_col = 0;
+        }
+    }
+
+    /// Leave text-editing mode without changing the value.
+    pub fn stop_edit(&mut self) {
+        self.editing = false;
+    }
+
+    /// Mark the form as changed and clear a stale error on the edited field.
+    fn touch(&mut self) {
+        self.dirty = true;
+        if self.error_field == Some(self.active) {
+            self.clear_error();
+        }
+    }
+
+    /// Record which field failed validation.
+    pub fn set_error_field(&mut self, idx: usize) {
+        self.error_field = Some(idx);
+    }
+
+    /// Drop any validation error marker.
+    pub fn clear_error(&mut self) {
+        self.error_field = None;
+    }
+
+    fn active_is_multiline(&self) -> bool {
+        self.fields
+            .get(self.active)
+            .map(FormField::is_multiline)
+            .unwrap_or(false)
+    }
+
+    fn active_text_mut(&mut self) -> Option<&mut String> {
+        if self.editing && self.active < self.fields.len() {
+            Some(&mut self.fields[self.active].value)
+        } else {
+            None
+        }
+    }
+
+    pub fn insert_char(&mut self, c: char) {
+        let mut cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            crate::tui::text::insert_char(value, &mut cursor, c);
+        }
+        self.cursor = cursor;
+        self.touch();
+    }
+
+    pub fn insert_newline(&mut self) {
+        self.insert_char('\n');
+    }
+
+    pub fn backspace(&mut self) {
+        let mut cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            crate::tui::text::backspace(value, &mut cursor);
+        }
+        self.cursor = cursor;
+        self.touch();
+    }
+
+    pub fn delete_next(&mut self) {
+        let cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            crate::tui::text::delete_next(value, cursor);
+        }
+        self.touch();
+    }
+
+    pub fn cursor_left(&mut self) {
+        let cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            self.cursor = crate::tui::text::move_left(value, cursor);
+        }
+    }
+
+    pub fn cursor_right(&mut self) {
+        let cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            self.cursor = crate::tui::text::move_right(value, cursor);
+        }
+    }
+
+    pub fn cursor_home(&mut self) {
+        let cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            self.cursor = crate::tui::text::move_home(value, cursor);
+        }
+    }
+
+    pub fn cursor_end(&mut self) {
+        let cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            self.cursor = crate::tui::text::move_end(value, cursor);
+        }
+    }
+
+    pub fn cursor_up(&mut self) {
+        let cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            self.cursor = crate::tui::text::move_up(value, cursor);
+        }
+    }
+
+    pub fn cursor_down(&mut self) {
+        let cursor = self.cursor;
+        if let Some(value) = self.active_text_mut() {
+            self.cursor = crate::tui::text::move_down(value, cursor);
+        }
+    }
+
+    /// Whether the active field is edited as a multi-line block.
+    pub fn active_multiline(&self) -> bool {
+        self.active_is_multiline()
     }
 }
 
@@ -613,6 +777,10 @@ impl UiState {
     }
 
     /// Toggle between search and offline/manual mode.
+    ///
+    /// Kept for API/tests; the manual form now frees `Tab` for field navigation
+    /// and is entered with `Tab` from search, left with `Esc`.
+    #[allow(dead_code)]
     pub fn toggle_add_mode(&mut self) {
         match self.add_mode {
             AddMode::Search => self.enter_add_manual(),
@@ -749,128 +917,5 @@ pub fn latin_key(c: char) -> Option<char> {
         'Т' => Some('N'),
         'Ь' => Some('M'),
         _ => None,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn touch(dir: &PathBuf, name: &str) {
-        std::fs::write(dir.join(name), b"x").unwrap();
-    }
-
-    #[test]
-    fn test_cover_field_uses_cover_path_kind() {
-        let form = ManualForm::new(ItemType::Movie, String::new());
-        let cover = form.field_index(Message::FieldCoverPath).unwrap();
-        assert_eq!(form.fields[cover].kind, FieldKind::CoverPath);
-        let title = form.field_index(Message::FieldTitle).unwrap();
-        assert_eq!(form.fields[title].kind, FieldKind::Text);
-    }
-
-    #[test]
-    fn test_picker_move_wraps_and_scrolls() {
-        let tmp = tempfile::tempdir().unwrap();
-        for i in 0..5 {
-            touch(&tmp.path().to_path_buf(), &format!("f{i}.png"));
-        }
-        let mut picker = FilePicker::open(tmp.path().to_path_buf());
-        // `..` plus 5 files.
-        assert_eq!(picker.entries.len(), 6);
-
-        picker.move_by(1, 3);
-        assert_eq!(picker.selected, 1);
-        picker.move_by(4, 3);
-        assert_eq!(picker.selected, 5);
-        assert_eq!(picker.scroll, 3);
-        picker.move_by(1, 3);
-        assert_eq!(picker.selected, 0);
-        assert_eq!(picker.scroll, 0);
-        picker.move_by(-1, 3);
-        assert_eq!(picker.selected, 5);
-    }
-
-    #[test]
-    fn test_picker_enters_directory_and_goes_up() {
-        let tmp = tempfile::tempdir().unwrap();
-        let sub = tmp.path().join("sub");
-        std::fs::create_dir(&sub).unwrap();
-        touch(&sub, "cover.png");
-
-        let mut picker = FilePicker::open(tmp.path().to_path_buf());
-        let dir_index = picker
-            .entries
-            .iter()
-            .position(|e| e.kind == EntryKind::Dir)
-            .unwrap();
-        picker.selected = dir_index;
-        assert!(picker.enter_selected_dir());
-        assert_eq!(picker.dir, sub);
-        assert!(picker.entries.iter().any(|e| e.name == "cover.png"));
-
-        assert!(picker.go_up());
-        assert_eq!(picker.dir, tmp.path());
-    }
-
-    #[test]
-    fn test_picker_selected_file_only_for_files() {
-        let tmp = tempfile::tempdir().unwrap();
-        touch(&tmp.path().to_path_buf(), "cover.png");
-        let mut picker = FilePicker::open(tmp.path().to_path_buf());
-        // First row is `..`, not a file.
-        assert!(picker.selected_file().is_none());
-        let file_index = picker
-            .entries
-            .iter()
-            .position(|e| e.kind == EntryKind::File)
-            .unwrap();
-        picker.selected = file_index;
-        assert!(picker.selected_file().is_some());
-        assert!(picker.preview_target().is_some());
-        assert!(!picker.enter_selected_dir());
-    }
-
-    #[test]
-    fn test_picker_toggle_hidden_reloads() {
-        let tmp = tempfile::tempdir().unwrap();
-        touch(&tmp.path().to_path_buf(), ".secret.png");
-        touch(&tmp.path().to_path_buf(), "open.png");
-        let mut picker = FilePicker::open(tmp.path().to_path_buf());
-        assert!(!picker.entries.iter().any(|e| e.name == ".secret.png"));
-        picker.toggle_hidden();
-        assert!(picker.show_hidden);
-        assert!(picker.entries.iter().any(|e| e.name == ".secret.png"));
-    }
-
-    #[test]
-    fn test_picker_reports_unreadable_directory() {
-        let tmp = tempfile::tempdir().unwrap();
-        let missing = tmp.path().join("nope");
-        let picker = FilePicker::open(missing);
-        assert!(picker.entries.is_empty());
-        assert!(picker.error.is_some());
-    }
-
-    #[test]
-    fn test_picker_preview_is_opt_in_and_reset_on_navigation() {
-        let tmp = tempfile::tempdir().unwrap();
-        touch(&tmp.path().to_path_buf(), "a.png");
-        touch(&tmp.path().to_path_buf(), "b.png");
-        let mut picker = FilePicker::open(tmp.path().to_path_buf());
-
-        assert!(!picker.show_preview, "preview starts off");
-        picker.toggle_preview();
-        assert!(picker.show_preview);
-
-        picker.move_by(1, 3);
-        assert!(
-            !picker.show_preview,
-            "navigation clears the preview request"
-        );
-
-        picker.toggle_preview();
-        picker.toggle_hidden();
-        assert!(!picker.show_preview, "hidden toggle clears the preview");
     }
 }
