@@ -89,7 +89,6 @@ impl AppState {
             KeyCode::Char('o') => {
                 self.ui.settings_section = 0;
                 self.ui.settings_cursor = 0;
-                self.ui.settings_editing_key = false;
                 self.ui.screen = ActiveScreen::Settings;
             }
             KeyCode::Char('a') => {

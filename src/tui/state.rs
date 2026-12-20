@@ -96,8 +96,6 @@ pub struct UiState {
     // Settings screen
     pub settings_section: usize,
     pub settings_cursor: usize,
-    pub settings_editing_key: bool,
-    pub settings_key_val: String,
     pub backup_path: String,
     pub backup_editing: bool,
     pub backup_edit_val: String,
@@ -732,8 +730,6 @@ impl Default for UiState {
             locale: Locale::Ru,
             settings_section: 0,
             settings_cursor: 0,
-            settings_editing_key: false,
-            settings_key_val: String::new(),
             backup_path: "~/.shelfie-tui/backup.json".into(),
             backup_editing: false,
             backup_edit_val: String::new(),

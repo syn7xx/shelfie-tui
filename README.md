@@ -55,9 +55,9 @@ cargo run -- --import backup.json --replace
 
 ### Настройки
 
-Конфигурация хранится в `~/.shelfie-tui/config.toml` (создаётся при первом запуске). Окно настроек (`o`) позволяет менять: тему, язык (ru/en), видимые вкладки, провайдер метаданных для каждого типа, API-ключ TMDB.
+Конфигурация хранится в `~/.shelfie-tui/config.toml` (создаётся при первом запуске). Окно настроек (`o`) позволяет менять: тему, язык (ru/en) и видимые вкладки.
 
-Разделы окна настроек: **Общие**, **Вкладки**, **Провайдеры**, **Данные** (путь к файлу, экспорт и импорт — см. «Резервное копирование») и **О приложении**.
+Разделы окна настроек: **Общие**, **Вкладки**, **Данные** (путь к файлу, экспорт и импорт — см. «Резервное копирование») и **О приложении**.
 
 ### Логи
 
@@ -91,7 +91,7 @@ RUST_LOG=trace cargo run
 | `f`               | Фильтр по статусу (фильмы/книги/игры)           |
 | `F`               | Сброс фильтров                                  |
 | `t`               | Сменить тему                                    |
-| `o`               | Настройки (тема, язык, вкладки, провайдеры)     |
+| `o`               | Настройки (тема, язык, вкладки)                 |
 | `?`/`h`           | Справка                                         |
 | `PgUp`/`PgDn`     | Скролл страницами                               |
 | `Home`/`End`      | Начало / конец списка                           |
@@ -113,7 +113,7 @@ RUST_LOG=trace cargo run
 ## Тестирование
 
 ```bash
-# все тесты (220: библиотека, детали, добавление, ручной ввод, редактирование, браузер обложек, настройки, темы, логи, ...)
+# все тесты (218: библиотека, детали, добавление, ручной ввод, редактирование, браузер обложек, настройки, темы, логи, ...)
 cargo test
 ```
 
@@ -161,9 +161,11 @@ src/
 │   ├── mod.rs
 │   ├── input_add.rs
 │   ├── input_detail.rs
+│   ├── input_form.rs    # форма ручного ввода / редактирования
 │   ├── input_library.rs
+│   ├── input_picker.rs  # файловый браузер обложек
 │   └── input_settings.rs
-├── config.rs            # config.toml: тема, язык, вкладки, провайдеры, TMDB-ключ
+├── config.rs            # config.toml: тема, язык, вкладки, cover_dir
 ├── error.rs             # типы ошибок
 ├── backup.rs            # JSON-бэкап: export_json, import_json (схема, ~, атомарная запись)
 ├── i18n/                # Message-ключи + переводы ru/en
@@ -179,15 +181,16 @@ src/
 │   ├── cd.rs
 │   ├── game.rs
 │   └── book.rs
-├── items/               # сохранение из результатов поиска
+├── items/               # сохранение из результатов поиска и ручных записей
 │   ├── mod.rs           # save_from_provider, download_cover_and_save
+│   ├── manual.rs        # ручное создание/обновление записей оффлайн
 │   ├── movies.rs
 │   ├── cds.rs
 │   ├── games.rs
 │   └── books.rs
 ├── logging.rs           # файловое логирование (log + flexi_logger)
 ├── provider/            # парсеры внешних API
-│   ├── mod.rs           # ProviderName, SearchResult, MovieData, CdData, GameData, BookData
+│   ├── mod.rs           # SearchResult, MovieData, CdData, GameData, BookData
 │   ├── film_ru.rs       # film.ru (HTML)
 │   ├── deezer.rs        # Deezer JSON API
 │   └── wikipedia.rs     # Wikipedia API (игры + книги)
@@ -195,13 +198,17 @@ src/
     ├── mod.rs
     ├── state.rs         # UiState, ItemType, DetailData, константы
     ├── theme.rs         # Theme, ThemeName
+    ├── text.rs          # перенос/позиционирование текста в формах
+    ├── file_picker.rs   # файловый браузер (логика)
     ├── components/      # scrollbar, modal_frame
     └── screens/
         ├── mod.rs
         ├── library/     # mod.rs, movie.rs, book.rs, game.rs, cd.rs
         ├── detail/      # mod.rs, movie.rs, book.rs, game.rs, cd.rs, helpers.rs
         ├── add_item/    # mod.rs, movie.rs, cd.rs, book.rs
-        ├── settings/    # mod.rs, general.rs, tabs.rs, providers.rs, data.rs
+        ├── item_form/   # mod.rs — общая форма ручного ввода/редактирования
+        ├── cover_picker.rs
+        ├── settings/    # mod.rs, general.rs, tabs.rs, data.rs
         └── help.rs
 ```
 

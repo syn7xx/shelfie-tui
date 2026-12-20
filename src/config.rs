@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::Locale;
-use crate::provider::ProviderName;
 use crate::tui::state::ItemType;
 
 /// Top-level application configuration, persisted to `config.toml`.
@@ -13,10 +12,6 @@ pub struct Config {
     pub language: Locale,
     #[serde(default)]
     pub tabs: TabsConfig,
-    #[serde(default)]
-    pub providers: ProvidersConfig,
-    #[serde(default)]
-    pub tmdb: TmdbConfig,
     /// Last directory used by the cover file browser (empty = fall back to home).
     #[serde(default)]
     pub cover_dir: String,
@@ -32,8 +27,6 @@ impl Default for Config {
             theme: default_theme(),
             language: Locale::Ru,
             tabs: TabsConfig::default(),
-            providers: ProvidersConfig::default(),
-            tmdb: TmdbConfig::default(),
             cover_dir: String::new(),
         }
     }
@@ -102,52 +95,6 @@ impl TabsConfig {
             indices
         }
     }
-}
-
-/// Selected metadata provider per entity type.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ProvidersConfig {
-    pub movie: ProviderName,
-    pub cd: ProviderName,
-    pub game: ProviderName,
-    pub book: ProviderName,
-}
-
-impl Default for ProvidersConfig {
-    fn default() -> Self {
-        Self {
-            movie: ProviderName::default_for(ItemType::Movie),
-            cd: ProviderName::default_for(ItemType::Cd),
-            game: ProviderName::default_for(ItemType::Game),
-            book: ProviderName::default_for(ItemType::Book),
-        }
-    }
-}
-
-impl ProvidersConfig {
-    pub fn get(&self, item_type: ItemType) -> ProviderName {
-        match item_type {
-            ItemType::Movie => self.movie,
-            ItemType::Book => self.book,
-            ItemType::Game => self.game,
-            ItemType::Cd => self.cd,
-        }
-    }
-
-    pub fn set(&mut self, item_type: ItemType, value: ProviderName) {
-        match item_type {
-            ItemType::Movie => self.movie = value,
-            ItemType::Book => self.book = value,
-            ItemType::Game => self.game = value,
-            ItemType::Cd => self.cd = value,
-        }
-    }
-}
-
-/// TMDB-specific configuration.
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct TmdbConfig {
-    pub api_key: String,
 }
 
 impl Config {

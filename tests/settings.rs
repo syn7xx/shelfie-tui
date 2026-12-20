@@ -20,7 +20,6 @@ fn test_settings_shows_sections() {
     let text = common::draw(|f| settings::render(f, &mut state, &theme, f.area(), &config));
     assert!(text.contains("Общие"), "general section");
     assert!(text.contains("Вкладки"), "tabs section");
-    assert!(text.contains("Провайдеры"), "providers section");
     assert!(text.contains("Данные"), "data section");
     assert!(text.contains("О приложении"), "about section");
 }
@@ -40,7 +39,7 @@ fn test_settings_general_shows_theme_and_language() {
 fn test_settings_about_shows_version() {
     let theme = common::make_theme();
     let mut state = UiState {
-        settings_section: 4,
+        settings_section: 3,
         ..UiState::default()
     };
     let config = Config::default();
@@ -65,7 +64,7 @@ fn test_settings_shows_navigation_hints() {
 fn test_settings_data_dialog_shows_import_options() {
     let theme = common::make_theme();
     let mut state = UiState {
-        settings_section: 3,
+        settings_section: 2,
         backup_dialog_open: true,
         backup_dialog_selected: 1,
         ..UiState::default()

@@ -1,6 +1,5 @@
 mod data;
 mod general;
-mod providers;
 mod tabs;
 
 use ratatui::{
@@ -16,7 +15,7 @@ use crate::i18n::{self, Message};
 use crate::tui::state::{ClickRegion, ClickTarget, UiState};
 use crate::tui::theme::Theme;
 
-const SECTIONS: usize = 5;
+const SECTIONS: usize = 4;
 
 /// Marker shown before the currently selected row.
 const MARKER: &str = "▸ ";
@@ -29,7 +28,6 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect, con
     let names = [
         i18n::t(config.language, Message::SectionGeneral),
         i18n::t(config.language, Message::SectionTabs),
-        i18n::t(config.language, Message::SectionProviders),
         i18n::t(config.language, Message::SectionData),
         i18n::t(config.language, Message::SectionAbout),
     ];
@@ -79,8 +77,7 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect, con
     match state.settings_section {
         0 => general::render(f, state, theme, cols[1], config),
         1 => tabs::render(f, state, theme, cols[1], config),
-        2 => providers::render(f, state, theme, cols[1], config),
-        3 => data::render(f, state, theme, cols[1], config),
+        2 => data::render(f, state, theme, cols[1], config),
         _ => render_about(f, theme, cols[1], config),
     }
 

@@ -77,16 +77,15 @@ pub fn render(f: &mut Frame, state: &mut UiState, theme: &Theme, area: Rect) {
     let rows = std::mem::take(&mut layout.rows);
     f.render_widget(Paragraph::new(rows).scroll((top as u16, 0)), body);
 
-    for line in top..(top + view_h).min(layout.owner.len()) {
-        let field = layout.owner[line];
+    for (row, field) in layout.owner.iter().skip(top).take(view_h).enumerate() {
         state.click_regions.push(ClickRegion {
             area: Rect {
                 x: body.x,
-                y: body.y + (line - top) as u16,
+                y: body.y + row as u16,
                 width: body.width,
                 height: 1,
             },
-            target: ClickTarget::FormField(field),
+            target: ClickTarget::FormField(*field),
         });
     }
 

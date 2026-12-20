@@ -272,8 +272,7 @@ impl AppState {
             self.ui.screen,
             ActiveScreen::AddItem | ActiveScreen::EditItem
         ) || self.ui.search_active
-            || self.ui.detail_rating_input
-            || self.ui.settings_editing_key;
+            || self.ui.detail_rating_input;
         let code = match key.code {
             KeyCode::Char(c) => {
                 if in_text {

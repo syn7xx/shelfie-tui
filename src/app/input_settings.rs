@@ -4,7 +4,6 @@ use crossterm::event::KeyCode;
 
 use crate::backup::{self, ImportMode};
 use crate::i18n::{self, Message};
-use crate::provider::ProviderName;
 use crate::tui::state::{ActiveScreen, ClickTarget, ITEM_TYPES, NotificationLevel};
 use crate::tui::theme::ThemeName;
 
@@ -13,11 +12,10 @@ use super::AppState;
 /// Number of editable options per settings section.
 fn options_count(section: usize) -> usize {
     match section {
-        0 => 2,                    // theme, language
-        1 => ITEM_TYPES.len(),     // one toggle per entity
-        2 => ITEM_TYPES.len() + 1, // one provider per entity + TMDB api key
-        3 => 3,                    // data: path, export, import
-        _ => 0,                    // about
+        0 => 2,                // theme, language
+        1 => ITEM_TYPES.len(), // one toggle per entity
+        2 => 3,                // data: path, export, import
+        _ => 0,                // about
     }
 }
 
@@ -34,7 +32,6 @@ impl AppState {
             Some(ClickTarget::SettingsSection(i)) => {
                 self.ui.settings_section = i;
                 self.ui.settings_cursor = 0;
-                self.ui.settings_editing_key = false;
             }
             Some(ClickTarget::SettingsOption(i)) => {
                 self.ui.settings_cursor = i;
@@ -61,25 +58,6 @@ impl AppState {
                     let selected = self.ui.backup_dialog_selected;
                     self.ui.backup_dialog_open = false;
                     self.run_import(selected);
-                }
-                _ => {}
-            }
-            return;
-        }
-
-        if self.ui.settings_editing_key {
-            match code {
-                KeyCode::Esc => self.ui.settings_editing_key = false,
-                KeyCode::Enter => {
-                    self.config.tmdb.api_key = self.ui.settings_key_val.clone();
-                    self.ui.settings_editing_key = false;
-                    self.apply_setting_change();
-                }
-                KeyCode::Backspace => {
-                    self.ui.settings_key_val.pop();
-                }
-                KeyCode::Char(c) => {
-                    self.ui.settings_key_val.push(c);
                 }
                 _ => {}
             }
@@ -122,7 +100,7 @@ impl AppState {
                 self.ui.settings_cursor = 0;
             }
             KeyCode::Right => {
-                self.ui.settings_section = (self.ui.settings_section + 1) % 5;
+                self.ui.settings_section = (self.ui.settings_section + 1) % 4;
                 self.ui.settings_cursor = 0;
             }
             KeyCode::Up => {
@@ -143,8 +121,7 @@ impl AppState {
         match self.ui.settings_section {
             0 => self.cycle_general(),
             1 => self.cycle_tabs(),
-            2 => self.cycle_providers(),
-            3 => self.cycle_data(),
+            2 => self.cycle_data(),
             _ => {}
         }
     }
@@ -180,21 +157,6 @@ impl AppState {
         }
         self.config.tabs.set(item_type, !current);
         self.apply_setting_change();
-    }
-
-    fn cycle_providers(&mut self) {
-        if self.ui.settings_cursor < ITEM_TYPES.len() {
-            let item_type = ITEM_TYPES[self.ui.settings_cursor];
-            let current = self.config.providers.get(item_type);
-            let available = ProviderName::available_for(item_type);
-            let pos = available.iter().position(|p| *p == current).unwrap_or(0);
-            let next = available[(pos + 1) % available.len()];
-            self.config.providers.set(item_type, next);
-            self.apply_setting_change();
-        } else if self.ui.settings_cursor == ITEM_TYPES.len() {
-            self.ui.settings_editing_key = true;
-            self.ui.settings_key_val = self.config.tmdb.api_key.clone();
-        }
     }
 
     fn cycle_data(&mut self) {
