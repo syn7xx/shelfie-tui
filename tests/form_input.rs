@@ -345,7 +345,11 @@ mod tests {
             .unwrap()
             .text(Message::FieldCoverPath)
             .to_string();
-        assert!(chosen.ends_with("sub/cover.png"), "field filled: {chosen}");
+        assert_eq!(
+            std::path::Path::new(&chosen),
+            sub.join("cover.png"),
+            "field filled: {chosen}"
+        );
         assert_eq!(app.config.cover_dir, sub.to_string_lossy().to_string());
     }
 

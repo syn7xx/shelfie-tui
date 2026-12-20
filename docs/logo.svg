@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" role="img" aria-label="Shelfie-TUI logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#24283b"/>
+      <stop offset="1" stop-color="#1a1b26"/>
+    </linearGradient>
+    <linearGradient id="shelf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7aa2f7"/>
+      <stop offset="1" stop-color="#3d59a1"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Terminal window -->
+  <rect x="8" y="8" width="240" height="240" rx="44" fill="url(#bg)" stroke="#3b4261" stroke-width="4"/>
+  <rect x="16" y="16" width="224" height="224" rx="37" fill="none" stroke="#414868" stroke-width="1.5" opacity="0.6"/>
+
+  <!-- Title bar dots -->
+  <circle cx="40" cy="42" r="6.5" fill="#f7768e"/>
+  <circle cx="60" cy="42" r="6.5" fill="#e0af68"/>
+  <circle cx="80" cy="42" r="6.5" fill="#9ece6a"/>
+  <rect x="160" y="36" width="56" height="12" rx="6" fill="#1f2335" stroke="#3b4261" stroke-width="1.5"/>
+
+  <!-- Sparkle -->
+  <g fill="#e0af68" filter="url(#glow)">
+    <path d="M206 68 l4.2 10.8 10.8 4.2 -10.8 4.2 -4.2 10.8 -4.2 -10.8 -10.8 -4.2 10.8 -4.2 z"/>
+  </g>
+  <circle cx="184" cy="76" r="2.6" fill="#ff9e64"/>
+  <circle cx="221" cy="100" r="2" fill="#bb9af7"/>
+
+  <!-- Books on the shelf -->
+  <g>
+    <!-- blue book -->
+    <rect x="46" y="104" width="30" height="92" rx="5" fill="#7aa2f7"/>
+    <rect x="46" y="104" width="9" height="92" rx="4" fill="#5c7fd6" opacity="0.55"/>
+    <rect x="60" y="122" width="12" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+    <rect x="60" y="132" width="12" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+    <rect x="60" y="164" width="12" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+
+    <!-- orange tall book -->
+    <rect x="82" y="84" width="26" height="112" rx="5" fill="#ff9e64"/>
+    <rect x="82" y="84" width="8" height="112" rx="4" fill="#d97a45" opacity="0.55"/>
+    <rect x="94" y="102" width="10" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+    <rect x="94" y="112" width="10" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+    <rect x="94" y="168" width="10" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+
+    <!-- green book -->
+    <rect x="114" y="114" width="32" height="82" rx="5" fill="#9ece6a"/>
+    <rect x="114" y="114" width="9" height="82" rx="4" fill="#73a14b" opacity="0.55"/>
+    <rect x="129" y="132" width="12" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+    <rect x="129" y="142" width="12" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+
+    <!-- purple book -->
+    <rect x="152" y="92" width="24" height="104" rx="5" fill="#bb9af7"/>
+    <rect x="152" y="92" width="8" height="104" rx="4" fill="#8f6fd0" opacity="0.55"/>
+    <rect x="163" y="110" width="10" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+    <rect x="163" y="120" width="10" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+    <rect x="163" y="170" width="10" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+
+    <!-- leaning red book -->
+    <g transform="rotate(12 188 196)">
+      <rect x="182" y="108" width="20" height="88" rx="5" fill="#f7768e"/>
+      <rect x="182" y="108" width="7" height="88" rx="3.5" fill="#c94f68" opacity="0.55"/>
+      <rect x="190" y="128" width="9" height="4" rx="2" fill="#1a1b26" opacity="0.45"/>
+    </g>
+  </g>
+
+  <!-- Shelf board -->
+  <rect x="34" y="194" width="188" height="12" rx="6" fill="url(#shelf)"/>
+  <rect x="34" y="194" width="188" height="4" rx="2" fill="#a9c4ff" opacity="0.35"/>
+
+  <!-- Terminal cursor on the shelf edge -->
+  <rect x="188" y="214" width="22" height="7" rx="3.5" fill="#c0caf5" opacity="0.85"/>
+  <circle cx="46" cy="218" r="3" fill="#3b4261"/>
+</svg>

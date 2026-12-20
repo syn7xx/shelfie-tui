@@ -267,6 +267,13 @@ impl AppState {
     }
 
     fn dispatch_key(&mut self, key: crossterm::event::KeyEvent) {
+        // On Windows crossterm reports both press and release events; handle a key
+        // once per physical press (Unix only reports presses unless enhanced
+        // keyboard reporting is enabled).
+        if key.kind == crossterm::event::KeyEventKind::Release {
+            return;
+        }
+
         // Normalize Cyrillic to Latin for hotkeys only (not text input)
         let in_text = matches!(
             self.ui.screen,

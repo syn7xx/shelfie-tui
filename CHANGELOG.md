@@ -15,10 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   multiline description, scrolling form, cursor navigation and cover replacement.
 - Mouse support, toast notifications, i18n (ru/en), config.toml, file logging.
 - Game and book support backed by the Wikipedia API.
+- Logo (`docs/logo.svg`, `docs/logo.png`), screen screenshots in `docs/screenshots/`
+  and a technical guide in `docs/TECHNICAL.md`; `README.md` rewritten in plain language.
 
 ### Changed
 - Metadata providers are fixed per item type (film.ru, Deezer, Wikipedia); the unused
   provider selection, TMDB API key option and unimplemented providers were removed.
+
+### Fixed
+- Ignore key release events on Windows so each key press is handled once.
+- Cover path assertion in `tests/form_input.rs` no longer assumes a `/` separator.
 
 ### Removed
 - OpenSpec documents and `.opencode` skills/commands.
