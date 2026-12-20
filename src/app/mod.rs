@@ -14,6 +14,8 @@ use ratatui::{
 };
 use ratatui_image::{picker::Picker, protocol::StatefulProtocol};
 use std::io;
+#[cfg(unix)]
+use std::io::IsTerminal;
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -124,13 +126,25 @@ impl AppState {
         &mut self,
         terminal: &mut Terminal<impl ratatui::backend::Backend>,
     ) -> io::Result<()> {
+        spawn_tty_watchdog()?;
+
+        let mut dirty = true;
         while self.running {
             if self.needs_load {
                 self.load_items()?;
                 self.needs_load = false;
+                dirty = true;
             }
-            terminal.draw(|f| self.render(f))?;
-            self.handle_input()?;
+            if dirty {
+                terminal.draw(|f| self.render(f))?;
+                dirty = false;
+            }
+            if self.handle_input()? {
+                dirty = true;
+            } else if self.notification.is_some() {
+                // A toast may expire while idle; redraw so it gets cleared.
+                dirty = true;
+            }
         }
         Ok(())
     }
@@ -252,9 +266,11 @@ impl AppState {
 
     // ---- Input dispatch ----
 
-    fn handle_input(&mut self) -> io::Result<()> {
+    /// Wait for a terminal event. Returns `true` when an event was consumed
+    /// and the screen needs to be redrawn.
+    fn handle_input(&mut self) -> io::Result<bool> {
         if !event::poll(Duration::from_millis(200))? {
-            return Ok(());
+            return Ok(false);
         }
         let event = event::read()?;
 
@@ -263,7 +279,7 @@ impl AppState {
             Event::Mouse(mouse) => self.dispatch_mouse(mouse),
             _ => {}
         }
-        Ok(())
+        Ok(true)
     }
 
     fn dispatch_key(&mut self, key: crossterm::event::KeyEvent) {
@@ -503,6 +519,55 @@ impl AppState {
             pos -= 1;
         }
         pos
+    }
+}
+
+/// Spawn a watchdog thread that exits the process once the input terminal
+/// disappears.
+///
+/// When the controlling pty is closed (parent terminal or session died),
+/// crossterm's input poller can spin forever on the dead fd and never return
+/// control to the UI loop, so the loop itself can't notice the hang-up. The
+/// watchdog checks the terminal from a separate thread and terminates the
+/// process so it can't keep burning a CPU core in the background.
+#[cfg(unix)]
+fn spawn_tty_watchdog() -> io::Result<()> {
+    let stdin_was_tty = io::stdin().is_terminal();
+    std::thread::Builder::new()
+        .name("tty-watchdog".into())
+        .spawn(move || {
+            while input_terminal_alive(stdin_was_tty) {
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            log::warn!("input terminal was closed, exiting");
+            // The UI loop may be stuck inside a blocking crossterm call, so
+            // there is no cooperative way to stop it.
+            std::process::exit(0);
+        })?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn spawn_tty_watchdog() -> io::Result<()> {
+    Ok(())
+}
+
+/// Best-effort check that the terminal we read input from is still usable.
+///
+/// When the controlling pty is closed, the kernel returns EOF from reads and
+/// marks the fd as hung up; the tty then stops being reported as a terminal.
+/// crossterm doesn't surface that condition as an error, so we check for it
+/// ourselves.
+#[cfg(unix)]
+fn input_terminal_alive(stdin_was_tty: bool) -> bool {
+    if stdin_was_tty {
+        io::stdin().is_terminal()
+    } else {
+        // crossterm falls back to /dev/tty when stdin is not a terminal.
+        std::fs::OpenOptions::new()
+            .read(true)
+            .open("/dev/tty")
+            .is_ok()
     }
 }
 

@@ -109,10 +109,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let result = app::AppState::new(db, rt, data_dir, config).run(&mut terminal);
 
-    // Terminal cleanup
-    disable_raw_mode()?;
-    stdout().execute(LeaveAlternateScreen)?;
-    stdout().execute(DisableMouseCapture)?;
+    // Terminal cleanup. Best-effort: if the terminal was already closed
+    // (session ended / pty hung up), these calls fail with EIO and there is
+    // nothing left to restore, so don't turn a clean shutdown into an error.
+    let _ = disable_raw_mode();
+    let _ = stdout().execute(LeaveAlternateScreen);
+    let _ = stdout().execute(DisableMouseCapture);
 
     result?;
     log::info!("shutting down");
