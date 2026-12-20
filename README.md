@@ -37,7 +37,7 @@
 Нужен [Rust](https://rustup.rs) версии 1.85 или новее.
 
 ```bash
-git clone git@github.com:syn7xx/shelfie-tui.git
+git clone https://github.com/syn7xx/shelfie-tui.git
 cd shelfie-tui
 
 # запуск из исходников

@@ -177,7 +177,7 @@ cargo test
 ## Разработка
 
 ```bash
-git clone git@github.com:syn7xx/shelfie-tui.git
+git clone https://github.com/syn7xx/shelfie-tui.git
 cd shelfie-tui
 
 # Установить lefthook и активировать pre-commit проверки
