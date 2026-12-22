@@ -1,11 +1,6 @@
 use crossterm::event::KeyCode;
 use shelfie_tui::app::AppState;
-use shelfie_tui::config::Config;
-use shelfie_tui::db::models::MovieDetails;
-use shelfie_tui::i18n::Message;
-use shelfie_tui::tui::state::{
-    ActiveScreen, AddMode, ClickTarget, FieldKind, ItemType, ManualForm,
-};
+use shelfie_tui::tui::state::{ActiveScreen, AddMode, ClickTarget};
 
 mod tests {
     use super::*;
